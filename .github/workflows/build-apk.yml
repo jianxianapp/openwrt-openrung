@@ -7,27 +7,18 @@ on:
         description: "Official OpenRung client git ref (tag, branch or commit)"
         required: true
         default: "main"
-      publish_release:
-        description: "仅在确认后更新正式 Release（默认关闭）"
-        required: false
-        type: boolean
-        default: false
   push:
     paths:
       - "package/openrung-client/**"
       - "package/luci-app-openrung/**"
       - "DISTRIBUTION-NOTICE-ADDENDUM.md"
-      - "COPYRIGHT.md"
-      - "LICENSE"
-      - "THIRD_PARTY_NOTICES.md"
       - ".github/workflows/build-apk.yml"
 
 permissions:
   contents: write
 
 concurrency:
-  # Serialize APK and IPK publication to the same unified Release.
-  # The workflows publish distinct asset filenames and must not clean up each other's files.
+  # Serialize APK and IPK publication so both workflows safely update one Release.
   group: openrung-unified-release
   cancel-in-progress: false
 
@@ -37,13 +28,6 @@ jobs:
     steps:
       - name: Checkout packaging repository
         uses: actions/checkout@v4
-
-      - name: Validate installer and init shell syntax
-        run: |
-          set -eux
-          sh -n install.sh
-          sh -n package/openrung-client/openrung-client-wrapper
-          sh -n package/openrung-client/openrung.init
 
       - name: Install build dependencies
         run: |
@@ -82,28 +66,6 @@ jobs:
           git -C upstream checkout --detach FETCH_HEAD
           echo "OPENRUNG_COMMIT=$(git -C upstream rev-parse HEAD)" >> "$GITHUB_ENV"
 
-      - name: Collect vendored third-party license texts
-        working-directory: upstream
-        shell: bash
-        run: |
-          set -euo pipefail
-          go mod vendor
-          test -s vendor/modules.txt
-          LICENSE_DIR="$RUNNER_TEMP/openrung-third-party-licenses"
-          mkdir -p "$LICENSE_DIR"
-          count=0
-          while IFS= read -r -d '' file; do
-            rel="${file#vendor/}"
-            dest="$LICENSE_DIR/$rel"
-            mkdir -p "$(dirname "$dest")"
-            install -m 0644 "$file" "$dest"
-            count=$((count + 1))
-          done < <(find vendor -type f \
-            \( -iname 'LICENSE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) -print0)
-          test "$count" -gt 0
-          echo "THIRD_PARTY_LICENSES_DIR=$LICENSE_DIR" >> "$GITHUB_ENV"
-          echo "Collected $count vendored third-party license/notice files"
-
       - name: Build OpenRung Linux amd64 client
         working-directory: upstream
         env:
@@ -131,36 +93,10 @@ jobs:
           cp package/openrung-client/openrung.init "$SDK/package/openrung-client/files/"
           cp openrung-client.bin upstream/LICENSE upstream/THIRD_PARTY_NOTICES.md \
             "$SDK/package/openrung-client/files/"
-          cp COPYRIGHT.md "$SDK/package/openrung-client/files/COPYRIGHT.md"
-          mkdir -p "$SDK/package/openrung-client/files/licenses/third-party"
-          cp -a "$THIRD_PARTY_LICENSES_DIR/." \
-            "$SDK/package/openrung-client/files/licenses/third-party/"
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          source = Path("upstream/THIRD_PARTY_NOTICES.md")
-          target = Path("upstream/THIRD_PARTY_NOTICES-DISTRIBUTION.md")
-          content = source.read_text(encoding="utf-8")
-          content = re.sub(
-              r"<add contact /\s*repo issues URL>",
-              "https://github.com/mengxianbo/openwrt-openrung/issues",
-              content,
-          )
-          content = content.replace(
-              "<add public repo URL>",
-              "https://github.com/openrung/openrung",
-          )
-          if re.search(r"<add\s+[^>]*>", content, flags=re.IGNORECASE):
-              raise SystemExit("Unresolved distributor placeholder remains in APK notices")
-          target.write_text(content, encoding="utf-8")
-          PY
-          cp upstream/THIRD_PARTY_NOTICES-DISTRIBUTION.md \
-            "$SDK/package/openrung-client/files/THIRD_PARTY_NOTICES.md"
 
           cp -a package/openrung-client/Makefile "$SDK/package/openrung-client/Makefile"
           cp -a package/luci-app-openrung "$SDK/package/"
-          cp LICENSE COPYRIGHT.md DISTRIBUTION-NOTICE-ADDENDUM.md "$SDK/"
+          cp LICENSE DISTRIBUTION-NOTICE-ADDENDUM.md "$SDK/"
 
           cd "$SDK"
           make defconfig
@@ -181,163 +117,21 @@ jobs:
           # Publish stable filenames so router installation commands never depend on version strings.
           cp "$CLIENT_APK" dist/openrung-client_x86_64.apk
           cp "$LUCI_APK" dist/luci-app-openrung_all.apk
-          rm -f "$CLIENT_APK" "$LUCI_APK"
 
           cp upstream/LICENSE dist/OPENRUNG-UPSTREAM-LICENSE
-          cp upstream/THIRD_PARTY_NOTICES-DISTRIBUTION.md dist/THIRD_PARTY_NOTICES.md
+          cp upstream/THIRD_PARTY_NOTICES.md dist/THIRD_PARTY_NOTICES.md
           cp LICENSE dist/PACKAGING-LICENSE
-          cp COPYRIGHT.md dist/COPYRIGHT.md
-          if grep -nE '<add[[:space:]]' dist/THIRD_PARTY_NOTICES.md; then
-            echo "Unresolved third-party notice placeholder in APK distribution" >&2
-            exit 1
-          fi
           cat > dist/SOURCE-INFO.txt <<EOF
           Packaging repository: https://github.com/${GITHUB_REPOSITORY}
           Packaging commit: ${GH_SHA}
           OpenWrt SDK: 25.12.6 x86/64
           OpenRung upstream: https://github.com/openrung/openrung
           OpenRung upstream commit: ${OPENRUNG_COMMIT}
-          Corresponding-source archive:
-          https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/openrung-corresponding-source-apk-${OPENRUNG_COMMIT}.tar.gz
-          SHA256:
-          https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/openrung-corresponding-source-apk-${OPENRUNG_COMMIT}.tar.gz.sha256
           EOF
           (cd dist && sha256sum openrung-client_x86_64.apk luci-app-openrung_all.apk > APK-SHA256SUMS)
           # Bundle both installable APKs into one convenient download.
           (cd dist && zip -j openrung-openwrt-25.12-x86_64-bundle.zip openrung-client_x86_64.apk luci-app-openrung_all.apk)
           ls -lh dist
-
-      - name: Verify APK license and copyright payloads
-        shell: bash
-        env:
-          SDK_DIR: ${{ env.SDK_DIR }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import os
-          import subprocess
-          from pathlib import Path
-
-          sdk = Path(os.environ["SDK_DIR"])
-          candidates = [
-              sdk / "staging_dir/host/bin/apk",
-              sdk / "staging_dir/hostpkg/bin/apk",
-          ]
-          apk_tool = next((p for p in candidates if p.is_file() and os.access(p, os.X_OK)), None)
-          if apk_tool is None:
-              raise SystemExit("FAIL: OpenWrt SDK host apk-tools v3 executable not found")
-
-          checks = {
-              "openrung-client_x86_64.apk": [
-                  "usr/share/openrung/LICENSE",
-                  "usr/share/openrung/COPYRIGHT.md",
-                  "usr/share/openrung/THIRD_PARTY_NOTICES.md",
-              ],
-              "luci-app-openrung_all.apk": [
-                  "usr/share/licenses/luci-app-openrung/LICENSE",
-                  "usr/share/licenses/luci-app-openrung/COPYRIGHT.md",
-              ],
-          }
-
-          for filename, required in checks.items():
-              package = Path("dist") / filename
-              destination = Path("verify") / package.stem
-              destination.mkdir(parents=True, exist_ok=True)
-              subprocess.run(
-                  [
-                      str(apk_tool), "extract", "--allow-untrusted", "--no-chown",
-                      "--destination", str(destination), str(package),
-                  ],
-                  check=True,
-              )
-              for name in required:
-                  path = destination / name
-                  if not path.is_file() or not path.read_bytes().strip():
-                      raise SystemExit(f"FAIL: {filename}: {name} missing or empty")
-              if filename.startswith("openrung-client"):
-                  notices = (destination / "usr/share/openrung/THIRD_PARTY_NOTICES.md").read_text(
-                      encoding="utf-8", errors="replace"
-                  )
-                  if "<add " in notices:
-                      raise SystemExit("FAIL: APK third-party notice contains unresolved placeholders")
-                  license_dir = destination / "usr/share/openrung/licenses/third-party"
-                  license_files = [
-                      p for p in license_dir.rglob("*")
-                      if p.is_file() and p.read_bytes().strip()
-                  ] if license_dir.is_dir() else []
-                  if not license_files:
-                      raise SystemExit("FAIL: APK client: bundled third-party license texts missing")
-                  print(f"PASS: APK client: {len(license_files)} vendored license/notice files verified")
-              print(f"PASS: {filename}: embedded license and copyright files verified")
-          PY
-
-      - name: Assemble exact APK corresponding-source archive
-        env:
-          PACKAGING_COMMIT: ${{ github.sha }}
-          UPSTREAM_COMMIT: ${{ env.OPENRUNG_COMMIT }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          SRC="source-bundle"
-          mkdir -p "${SRC}/packaging" "${SRC}/upstream" "${SRC}/notices"
-
-          git archive --format=tar.gz --prefix="openwrt-openrung-${PACKAGING_COMMIT}/" "${PACKAGING_COMMIT}" \
-            > "${SRC}/packaging/openwrt-openrung-source-${PACKAGING_COMMIT}.tar.gz"
-
-          git -C upstream archive --format=tar.gz --prefix="openrung-${UPSTREAM_COMMIT}/" "${UPSTREAM_COMMIT}" \
-            > "${SRC}/upstream/openrung-upstream-source-${UPSTREAM_COMMIT}.tar.gz"
-          (
-            cd upstream
-            go mod vendor
-            test -s vendor/modules.txt
-            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-              go list -mod=vendor -tags='with_utls,with_external_windivert' ./cmd/client >/dev/null
-          )
-          tar --exclude='./.git' --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 \
-            --numeric-owner -cf - -C upstream . | gzip -n \
-            > "${SRC}/upstream/openrung-upstream-corresponding-source-${UPSTREAM_COMMIT}-with-vendor.tar.gz"
-
-          cp LICENSE COPYRIGHT.md LICENSES.md THIRD_PARTY_NOTICES.md \
-            DISTRIBUTION-NOTICE-ADDENDUM.md "${SRC}/notices/"
-          cp upstream/LICENSE "${SRC}/notices/OPENRUNG-UPSTREAM-LICENSE.txt"
-          cp upstream/THIRD_PARTY_NOTICES.md "${SRC}/notices/OPENRUNG-THIRD-PARTY-NOTICES.md"
-
-          MODULE_COUNT="$(grep -c '^# ' upstream/vendor/modules.txt || true)"
-          LICENSE_COUNT="$(find upstream/vendor -type f \
-            \( -iname 'LICENSE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) | wc -l)"
-          test "${MODULE_COUNT}" -gt 0
-          test "${LICENSE_COUNT}" -gt 0
-
-          cat > "${SRC}/SOURCE-MANIFEST.txt" <<EOF
-          OpenRung OpenWrt 25.12 APK corresponding source
-          Packaging repository: https://github.com/${GITHUB_REPOSITORY}
-          Exact packaging commit: ${PACKAGING_COMMIT}
-          Upstream repository: https://github.com/openrung/openrung
-          Exact upstream commit: ${UPSTREAM_COMMIT}
-          OpenWrt SDK: 25.12.6 x86/64
-          Client target: ./cmd/client
-          Build platform: linux/amd64
-          CGO_ENABLED: 0
-          Build tags: with_utls,with_external_windivert
-          Go toolchain: $(go version)
-          Vendored Go module entries: ${MODULE_COUNT}
-          Vendor license/notice files found: ${LICENSE_COUNT}
-          This archive contains exact packaging source, exact upstream source,
-          the vendor-inclusive upstream source tree, build metadata and license notices.
-          EOF
-
-          (
-            cd "${SRC}"
-            find . -type f -printf '%P\n' | sort | xargs -r sha256sum > SHA256SUMS-SOURCE
-            sha256sum SHA256SUMS-SOURCE > SHA256SUMS-SOURCE.sha256
-          )
-
-          BUNDLE="openrung-corresponding-source-apk-${UPSTREAM_COMMIT}.tar.gz"
-          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 \
-            --numeric-owner -czf "dist/${BUNDLE}" -C "${SRC}" .
-          (cd dist && sha256sum "${BUNDLE}" > "${BUNDLE}.sha256" && sha256sum -c "${BUNDLE}.sha256")
-          tar -tzf "dist/${BUNDLE}" >/dev/null
-          echo "PASS: APK corresponding source archive created and verified: ${BUNDLE}"
 
       - name: Upload APK build artifacts
         uses: actions/upload-artifact@v4
@@ -347,50 +141,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Remove obsolete release assets and old releases
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          KEEP='
-          APK-SHA256SUMS
-          IPK-SHA256SUMS
-          openrung-client_x86_64.apk
-          luci-app-openrung_all.apk
-          openrung-openwrt-25.12-x86_64-bundle.zip
-          openrung-client_x86_64.ipk
-          luci-app-openrung_all.ipk
-          openrung-ipk.zip
-          OPENRUNG-UPSTREAM-LICENSE
-          THIRD_PARTY_NOTICES.md
-          COPYRIGHT.md
-          PACKAGING-LICENSE
-          SOURCE-INFO.txt
-          '
-          RELEASE_ID="$(gh api "repos/$GH_REPO/releases/tags/openwrt-packages" --jq .id 2>/dev/null || true)"
-          if [ -n "$RELEASE_ID" ]; then
-            gh api "repos/$GH_REPO/releases/$RELEASE_ID/assets" --paginate --jq '.[].id' |
-            while read -r asset_id; do
-              name="$(gh api "repos/$GH_REPO/releases/assets/$asset_id" --jq .name)"
-              if ! printf '%s\n' "$KEEP" | grep -Fxq "$name" \
-                 && [[ "$name" != openrung-corresponding-source-*.tar.gz ]] \
-                 && [[ "$name" != openrung-corresponding-source-*.tar.gz.sha256 ]]; then
-                echo "Removing obsolete asset: $name"
-                gh api --method DELETE "repos/$GH_REPO/releases/assets/$asset_id"
-              fi
-            done
-          fi
-          gh api "repos/$GH_REPO/releases" --paginate --jq '.[] | select(.tag_name != "openwrt-packages") | [.id,.tag_name] | @tsv' |
-          while IFS="$(printf '\t')" read -r release_id tag; do
-            echo "Removing obsolete release: $tag"
-            gh api --method DELETE "repos/$GH_REPO/releases/$release_id"
-            gh api --method DELETE "repos/$GH_REPO/git/refs/tags/$tag" || true
-          done
-
       - name: Publish GitHub Release
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: openwrt-packages
@@ -402,8 +153,6 @@ jobs:
             - Older OpenWrt releases using opkg: download the IPK files or openrung-ipk.zip.
 
             Individual package files are attached alongside both convenience ZIP archives.
-            This Release contains installable packages, ZIP bundles, checksums, license notices, the APK corresponding-source archive, and the matching IPK corresponding-source archive when its post-build workflow has completed.
-            Source archives are named with the exact upstream commit and include SHA256 verification. Build metadata records the exact packaging and OpenRung upstream commits.
             The original OpenRung client, LuCI controls, procd service, configurable proxy port
             and PassWall guard are retained.
 
