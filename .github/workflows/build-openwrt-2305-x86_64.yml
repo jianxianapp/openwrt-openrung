@@ -1,0 +1,229 @@
+name: Build OpenWrt 23.05 x86_64 IPK (retry-safe compatibility profile)
+
+on:
+  workflow_dispatch:
+    inputs:
+      openrung_ref:
+        description: OpenRung upstream ref
+        required: true
+        default: main
+  push:
+    branches:
+      - compatibility/formal-release-v2
+    paths:
+      - '.github/workflows/build-openwrt-2305-x86_64.yml'
+      - 'package/openrung-client/**'
+      - 'package/luci-app-openrung/**'
+      - 'DISTRIBUTION-NOTICE-ADDENDUM.md'
+      - 'COPYRIGHT.md'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openrung-openwrt-2305-x86_64-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: OpenWrt 23.05 x86/64 IPK
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate shell scripts
+        run: |
+          set -eux
+          sh -n install.sh
+          sh -n package/openrung-client/openrung-client-wrapper
+          sh -n package/openrung-client/openrung.init
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk gettext git \
+            libncurses-dev libssl-dev python3 python3-setuptools rsync unzip zlib1g-dev \
+            file wget zstd binutils
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.5'
+          cache: false
+
+      - name: Download and verify official OpenWrt 23.05.6 x86/64 SDK
+        env:
+          TARGET: x86/64
+          RELEASE: 23.05.6
+        run: |
+          set -eux
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.request import urlopen, urlretrieve
+          import hashlib, os, subprocess, time
+
+          target = os.environ["TARGET"]
+          release = os.environ["RELEASE"]
+          base = f"https://downloads.openwrt.org/releases/{release}/targets/{target}/"
+
+          class Links(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.links = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == "a":
+                      href = dict(attrs).get("href", "")
+                      if href.startswith("openwrt-sdk-") and href.endswith((".tar.zst", ".tar.xz")):
+                          self.links.append(href)
+
+          def fetch(url, attempts=6):
+              last = None
+              for attempt in range(attempts):
+                  try:
+                      with urlopen(url, timeout=60) as response:
+                          return response.read()
+                  except Exception as error:
+                      last = error
+                      if attempt + 1 < attempts:
+                          delay = min(60, 2 ** (attempt + 1))
+                          print(f"Transient download error for {url}: {error}; retrying in {delay}s")
+                          time.sleep(delay)
+              raise SystemExit(f"Unable to fetch {url} after {attempts} attempts: {last}")
+
+          parser = Links()
+          parser.feed(fetch(base).decode("utf-8"))
+          if len(parser.links) != 1:
+              raise SystemExit(f"Expected exactly one official SDK for {target}; found {parser.links}")
+          sdk = parser.links[0]
+          sums = fetch(base + "sha256sums").decode("utf-8")
+          matches = []
+          for line in sums.splitlines():
+              fields = line.split()
+              if len(fields) >= 2 and fields[-1].lstrip("*").removeprefix("./") == sdk:
+                  matches.append(fields[0])
+          if len(matches) != 1:
+              raise SystemExit(f"Official SHA256 entry missing or ambiguous for {sdk}")
+          archive = Path("/tmp") / sdk
+          archive.write_bytes(fetch(base + sdk))
+          digest = hashlib.sha256()
+          with archive.open("rb") as stream:
+              for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(chunk)
+          actual = digest.hexdigest()
+          if actual != matches[0]:
+              raise SystemExit(f"SDK SHA256 mismatch: expected {matches[0]}, got {actual}")
+          sdk_dir = Path(os.environ["RUNNER_TEMP"]) / "openwrt-sdk"
+          sdk_dir.mkdir(parents=True, exist_ok=True)
+          command = ["tar", "--zstd", "-xf", str(archive), "-C", str(sdk_dir), "--strip-components=1"] if sdk.endswith(".tar.zst") else ["tar", "-xJf", str(archive), "-C", str(sdk_dir), "--strip-components=1"]
+          subprocess.run(command, check=True)
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write(f"SDK_DIR={sdk_dir}\n")
+          print(f"Verified OpenWrt {release} SDK {sdk}: {actual}")
+          PY
+
+      - name: Build upstream client for x86_64
+        env:
+          INPUT_REF: ${{ inputs.openrung_ref }}
+        run: |
+          set -eux
+          REF="${INPUT_REF:-main}"
+          git clone --filter=blob:none https://github.com/openrung/openrung.git upstream
+          git -C upstream fetch --depth 1 origin "$REF"
+          git -C upstream checkout --detach FETCH_HEAD
+          echo "OPENRUNG_COMMIT=$(git -C upstream rev-parse HEAD)" >> "$GITHUB_ENV"
+          cd upstream
+          go mod vendor
+          test -s vendor/modules.txt
+          mkdir -p ../third-party-licenses
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          vendor = Path("vendor")
+          destination = Path("../third-party-licenses")
+          count = 0
+          for source in vendor.rglob("*"):
+              if source.is_file() and source.name.lower().startswith(("license", "copying", "notice")):
+                  target = destination / source.relative_to(vendor)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(source, target)
+                  count += 1
+          if count == 0:
+              raise SystemExit("No vendored license/notice files found")
+          print(f"Collected {count} third-party license files")
+          PY
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=vendor -trimpath \
+            -tags 'with_utls,with_external_windivert' -ldflags='-s -w' \
+            -o ../openrung-client.bin ./cmd/client
+          file ../openrung-client.bin
+          test -s ../openrung-client.bin
+
+      - name: Build native IPK packages with OpenWrt 23.05 SDK
+        run: |
+          set -eux
+          SDK="$SDK_DIR"
+          mkdir -p "$SDK/package/openrung-client/files"
+          cp package/openrung-client/openrung-client-wrapper \
+            package/openrung-client/openrung.config package/openrung-client/openrung.init \
+            "$SDK/package/openrung-client/files/"
+          cp openrung-client.bin "$SDK/package/openrung-client/files/openrung-client.bin"
+          cp upstream/LICENSE upstream/THIRD_PARTY_NOTICES.md \
+            "$SDK/package/openrung-client/files/"
+          cp COPYRIGHT.md "$SDK/package/openrung-client/files/COPYRIGHT.md"
+          mkdir -p "$SDK/package/openrung-client/files/licenses/third-party"
+          cp -a third-party-licenses/. "$SDK/package/openrung-client/files/licenses/third-party/"
+          cp package/openrung-client/Makefile "$SDK/package/openrung-client/Makefile"
+          cp -a package/luci-app-openrung "$SDK/package/"
+          cp LICENSE COPYRIGHT.md DISTRIBUTION-NOTICE-ADDENDUM.md "$SDK/"
+          cd "$SDK"
+          make defconfig
+          if grep -q '^CONFIG_USE_APK=y' .config; then
+            echo "23.05 SDK unexpectedly selected APK backend" >&2
+            exit 1
+          fi
+          make package/openrung-client/compile package/luci-app-openrung/compile -j"$(nproc)" V=s
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          find bin/packages -type f -name 'openrung-client*.ipk' -exec cp -v {} "$GITHUB_WORKSPACE/dist/" \;
+          find bin/packages -type f -name 'luci-app-openrung*.ipk' -exec cp -v {} "$GITHUB_WORKSPACE/dist/" \;
+          cd "$GITHUB_WORKSPACE"
+          CLIENT="$(find dist -maxdepth 1 -name 'openrung-client*.ipk' -print -quit)"
+          LUCI="$(find dist -maxdepth 1 -name 'luci-app-openrung*.ipk' -print -quit)"
+          test -n "$CLIENT" && test -n "$LUCI"
+          mv "$CLIENT" dist/openrung-client-openwrt-23.05-x86_64.ipk
+          mv "$LUCI" dist/luci-app-openrung-openwrt-23.05-x86_64.ipk
+          (cd dist && sha256sum *.ipk > IPK-SHA256SUMS)
+          (cd dist && for file in *.ipk; do sha256sum "$file" > "$file.sha256"; done)
+          printf 'Distribution: OpenWrt\nRelease: 23.05.6\nTarget: x86/64\nPackage manager: opkg\nOpenRung commit: %s\n' \
+            "$OPENRUNG_COMMIT" > dist/BUILD-INFO.txt
+
+      - name: Verify IPK metadata, payload and ELF ABI
+        run: |
+          set -eux
+          CLIENT=dist/openrung-client-openwrt-23.05-x86_64.ipk
+          LUCI=dist/luci-app-openrung-openwrt-23.05-x86_64.ipk
+          mkdir -p "$RUNNER_TEMP/client" "$RUNNER_TEMP/luci" "$RUNNER_TEMP/client-outer" "$RUNNER_TEMP/luci-outer"
+          (cd "$RUNNER_TEMP/client-outer" && ar x "$GITHUB_WORKSPACE/$CLIENT")
+          (cd "$RUNNER_TEMP/luci-outer" && ar x "$GITHUB_WORKSPACE/$LUCI")
+          test -s "$RUNNER_TEMP/client-outer/control.tar.gz"
+          test -s "$RUNNER_TEMP/client-outer/data.tar.gz"
+          tar -xzf "$RUNNER_TEMP/client-outer/data.tar.gz" -C "$RUNNER_TEMP/client"
+          tar -xzf "$RUNNER_TEMP/luci-outer/data.tar.gz" -C "$RUNNER_TEMP/luci"
+          test -s "$RUNNER_TEMP/client/usr/libexec/openrung-client.bin"
+          test -s "$RUNNER_TEMP/client/etc/init.d/openrung"
+          readelf -h "$RUNNER_TEMP/client/usr/libexec/openrung-client.bin" | tee "$RUNNER_TEMP/elf.txt"
+          grep -q 'Class:.*ELF64' "$RUNNER_TEMP/elf.txt"
+          grep -q 'Data:.*little endian' "$RUNNER_TEMP/elf.txt"
+          grep -q 'Machine:.*Advanced Micro Devices X86-64' "$RUNNER_TEMP/elf.txt"
+          test -s "$RUNNER_TEMP/luci/usr/share/licenses/luci-app-openrung/LICENSE"
+          (cd dist && sha256sum -c IPK-SHA256SUMS)
+          tar -tzf "$RUNNER_TEMP/client-outer/control.tar.gz" >/dev/null
+          tar -tzf "$RUNNER_TEMP/luci-outer/control.tar.gz" >/dev/null
+          echo "PASS: OpenWrt 23.05.6 x86/64 IPK payload and ELF ABI checks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openrung-openwrt-23.05-x86_64-ipk
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
