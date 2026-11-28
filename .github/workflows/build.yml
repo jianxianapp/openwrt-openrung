@@ -18,7 +18,7 @@ on:
 permissions:
   contents: write
 
-# Prevent older builds from overwriting the latest release assets.
+# Build artifacts are uploaded to Actions only; the protected formal Release is never overwritten.
 concurrency:
   # Serialize APK and IPK publication so both workflows safely update one Release.
   group: openrung-unified-release
