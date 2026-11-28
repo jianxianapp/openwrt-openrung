@@ -140,23 +140,3 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: openwrt-packages
-          name: "OpenRung OpenWrt Packages (APK + IPK)"
-          body: |
-            Unified OpenRung packages for OpenWrt.
-
-            - OpenWrt 25.12: download the APK files or openrung-openwrt-25.12-x86_64-bundle.zip.
-            - Older OpenWrt releases using opkg: download the IPK files or openrung-ipk.zip.
-
-            Individual package files are attached alongside both convenience ZIP archives.
-            The original OpenRung client, LuCI controls, procd service, configurable proxy port
-            and PassWall guard are retained.
-
-            OpenWrt 25.12 OpenRung upstream commit: ${{ env.OPENRUNG_COMMIT }}
-          files: dist/*
-          fail_on_unmatched_files: true
-          make_latest: true
