@@ -96,7 +96,7 @@ jobs:
 
           cp -a package/openrung-client/Makefile "$SDK/package/openrung-client/Makefile"
           cp -a package/luci-app-openrung "$SDK/package/"
-          cp LICENSE DISTRIBUTION-NOTICE-ADDENDUM.md "$SDK/"
+          cp LICENSE COPYRIGHT.md DISTRIBUTION-NOTICE-ADDENDUM.md "$SDK/"
 
           cd "$SDK"
           make defconfig
