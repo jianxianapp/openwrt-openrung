@@ -1,0 +1,99 @@
+schema_version: 1
+policy:
+  install_rule: exact-match-only
+  unknown_system: fail-closed
+  abi_inference_from_uname_only: false
+  cross_distribution_binary_reuse: forbidden_without_validation
+  release_requires_all_declared_required_jobs: true
+  preserve_existing_releases: true
+
+profiles:
+  - id: openwrt-25.12-apk
+    distribution: OpenWrt
+    release: "25.12.x"
+    target_profiles:
+      - armsr/armv8
+      - armsr/armv7
+      - ramips/mt7621
+      - malta/be
+      - ath79/generic
+      - malta/le
+      - malta/le64
+      - octeon/generic
+      - sifiveu/generic
+      - starfive/generic
+      - x86/64
+    package_manager: apk
+    package_format: apk
+    build_source: official-openwrt-sdk
+    verification: ci-build-and-static-package-checks
+    release_tag: openwrt-packages-multiarch
+    notes: "Runtime validation on physical devices is still device-specific."
+
+  - id: openwrt-24.10-ipk
+    distribution: OpenWrt
+    release: "24.10.x"
+    target_profiles:
+      - armsr/armv8
+      - armsr/armv7
+      - ramips/mt7621
+      - malta/be
+      - ath79/generic
+      - malta/le
+      - malta/le64
+      - octeon/generic
+      - sifiveu/generic
+      - starfive/generic
+      - x86/64
+    package_manager: opkg
+    package_format: ipk
+    build_source: official-openwrt-sdk
+    verification: ci-build-and-static-package-checks
+    release_tag: openwrt-packages-multiarch
+    notes: "Runtime validation on physical devices is still device-specific."
+
+  - id: openwrt-23.05-ipk-x86-64
+    distribution: OpenWrt
+    release: "23.05.x"
+    target_profiles:
+      - x86/64
+    package_manager: opkg
+    package_format: ipk
+    build_source: official-openwrt-sdk
+    workflow: build-openwrt-2305-x86_64.yml
+    verification: pending
+    release_tag: null
+    notes: "Requested 23.05-SNAPSHOT x86/64 environment; do not install until this profile has a successful build, package ABI checks and is included in a formal Release."
+
+  - id: immortalwrt
+    distribution: ImmortalWrt
+    release: "*"
+    target_profiles: []
+    package_manager: per-firmware
+    package_format: per-firmware
+    build_source: matching-immortalwrt-sdk-required
+    verification: unsupported
+    release_tag: null
+    notes: "No binary compatibility is inferred from OpenWrt SDK builds."
+
+  - id: lede
+    distribution: LEDE
+    release: "*"
+    target_profiles: []
+    package_manager: per-firmware
+    package_format: per-firmware
+    build_source: matching-lede-sdk-required
+    verification: unsupported
+    release_tag: null
+    notes: "Must be built and validated against an identified LEDE release and target."
+
+  - id: third-party-firmware
+    distribution: third-party
+    release: "*"
+    target_profiles: []
+    package_manager: per-firmware
+    package_format: per-firmware
+    build_source: vendor-sdk-or-reproducible-build-environment-required
+    verification: unsupported
+    release_tag: null
+    notes: "Add a named adapter/profile only after SDK, ABI, dependency and runtime validation."
