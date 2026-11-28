@@ -118,6 +118,8 @@ jobs:
 
           cp upstream/LICENSE \
             work/client/usr/share/openrung/LICENSE
+          cp COPYRIGHT.md \
+            work/client/usr/share/openrung/COPYRIGHT.md
 
           if [ -f upstream/THIRD_PARTY_NOTICES.md ]; then
             cp upstream/THIRD_PARTY_NOTICES.md \
@@ -312,7 +314,7 @@ jobs:
           echo "PACKAGE_VERSION=${VERSION}" >> "$GITHUB_ENV"
 
           ls -lh ./*.ipk
-          cat SHA256SUMS
+          cat IPK-SHA256SUMS
 
       - name: Verify OpenWrt IPK packages
         run: |
