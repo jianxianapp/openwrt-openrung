@@ -9,7 +9,7 @@ on:
         default: main
   push:
     branches:
-      - compatibility/formal-release-v2
+      - main
     paths:
       - '.github/workflows/build-openwrt-2305-x86_64.yml'
       - 'package/openrung-client/**'
@@ -203,12 +203,100 @@ jobs:
           CLIENT=dist/openrung-client-openwrt-23.05-x86_64.ipk
           LUCI=dist/luci-app-openrung-openwrt-23.05-x86_64.ipk
           mkdir -p "$RUNNER_TEMP/client" "$RUNNER_TEMP/luci" "$RUNNER_TEMP/client-outer" "$RUNNER_TEMP/luci-outer"
-          (cd "$RUNNER_TEMP/client-outer" && ar x "$GITHUB_WORKSPACE/$CLIENT")
-          (cd "$RUNNER_TEMP/luci-outer" && ar x "$GITHUB_WORKSPACE/$LUCI")
-          test -s "$RUNNER_TEMP/client-outer/control.tar.gz"
-          test -s "$RUNNER_TEMP/client-outer/data.tar.gz"
-          tar -xzf "$RUNNER_TEMP/client-outer/data.tar.gz" -C "$RUNNER_TEMP/client"
-          tar -xzf "$RUNNER_TEMP/luci-outer/data.tar.gz" -C "$RUNNER_TEMP/luci"
+          # OpenWrt 23.05 SDK emits IPK as a tar container, not a Debian ar archive.
+          # Validate the container before extracting its control and data members.
+          tar -tf "$GITHUB_WORKSPACE/$CLIENT" | tee "$RUNNER_TEMP/client-members.txt"
+          tar -tf "$GITHUB_WORKSPACE/$LUCI" | tee "$RUNNER_TEMP/luci-members.txt"
+          grep -Eq '(^|/)control\.tar\.(gz|xz|zst)
+          test -s "$RUNNER_TEMP/client/usr/libexec/openrung-client.bin"
+          test -s "$RUNNER_TEMP/client/etc/init.d/openrung"
+          readelf -h "$RUNNER_TEMP/client/usr/libexec/openrung-client.bin" | tee "$RUNNER_TEMP/elf.txt"
+          grep -q 'Class:.*ELF64' "$RUNNER_TEMP/elf.txt"
+          grep -q 'Data:.*little endian' "$RUNNER_TEMP/elf.txt"
+          grep -q 'Machine:.*Advanced Micro Devices X86-64' "$RUNNER_TEMP/elf.txt"
+          test -s "$RUNNER_TEMP/luci/usr/share/licenses/luci-app-openrung/LICENSE"
+          (cd dist && sha256sum -c IPK-SHA256SUMS)
+          echo "PASS: OpenWrt 23.05.6 x86/64 IPK payload and ELF ABI checks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openrung-openwrt-23.05-x86_64-ipk
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+ "$RUNNER_TEMP/client-members.txt"
+          grep -Eq '(^|/)data\.tar\.(gz|xz|zst)
+          test -s "$RUNNER_TEMP/client/usr/libexec/openrung-client.bin"
+          test -s "$RUNNER_TEMP/client/etc/init.d/openrung"
+          readelf -h "$RUNNER_TEMP/client/usr/libexec/openrung-client.bin" | tee "$RUNNER_TEMP/elf.txt"
+          grep -q 'Class:.*ELF64' "$RUNNER_TEMP/elf.txt"
+          grep -q 'Data:.*little endian' "$RUNNER_TEMP/elf.txt"
+          grep -q 'Machine:.*Advanced Micro Devices X86-64' "$RUNNER_TEMP/elf.txt"
+          test -s "$RUNNER_TEMP/luci/usr/share/licenses/luci-app-openrung/LICENSE"
+          (cd dist && sha256sum -c IPK-SHA256SUMS)
+          tar -tzf "$RUNNER_TEMP/client-outer/control.tar.gz" >/dev/null
+          tar -tzf "$RUNNER_TEMP/luci-outer/control.tar.gz" >/dev/null
+          echo "PASS: OpenWrt 23.05.6 x86/64 IPK payload and ELF ABI checks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openrung-openwrt-23.05-x86_64-ipk
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+ "$RUNNER_TEMP/client-members.txt"
+          grep -Eq '(^|/)control\.tar\.(gz|xz|zst)
+          test -s "$RUNNER_TEMP/client/usr/libexec/openrung-client.bin"
+          test -s "$RUNNER_TEMP/client/etc/init.d/openrung"
+          readelf -h "$RUNNER_TEMP/client/usr/libexec/openrung-client.bin" | tee "$RUNNER_TEMP/elf.txt"
+          grep -q 'Class:.*ELF64' "$RUNNER_TEMP/elf.txt"
+          grep -q 'Data:.*little endian' "$RUNNER_TEMP/elf.txt"
+          grep -q 'Machine:.*Advanced Micro Devices X86-64' "$RUNNER_TEMP/elf.txt"
+          test -s "$RUNNER_TEMP/luci/usr/share/licenses/luci-app-openrung/LICENSE"
+          (cd dist && sha256sum -c IPK-SHA256SUMS)
+          tar -tzf "$RUNNER_TEMP/client-outer/control.tar.gz" >/dev/null
+          tar -tzf "$RUNNER_TEMP/luci-outer/control.tar.gz" >/dev/null
+          echo "PASS: OpenWrt 23.05.6 x86/64 IPK payload and ELF ABI checks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openrung-openwrt-23.05-x86_64-ipk
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+ "$RUNNER_TEMP/luci-members.txt"
+          grep -Eq '(^|/)data\.tar\.(gz|xz|zst)
+          test -s "$RUNNER_TEMP/client/usr/libexec/openrung-client.bin"
+          test -s "$RUNNER_TEMP/client/etc/init.d/openrung"
+          readelf -h "$RUNNER_TEMP/client/usr/libexec/openrung-client.bin" | tee "$RUNNER_TEMP/elf.txt"
+          grep -q 'Class:.*ELF64' "$RUNNER_TEMP/elf.txt"
+          grep -q 'Data:.*little endian' "$RUNNER_TEMP/elf.txt"
+          grep -q 'Machine:.*Advanced Micro Devices X86-64' "$RUNNER_TEMP/elf.txt"
+          test -s "$RUNNER_TEMP/luci/usr/share/licenses/luci-app-openrung/LICENSE"
+          (cd dist && sha256sum -c IPK-SHA256SUMS)
+          tar -tzf "$RUNNER_TEMP/client-outer/control.tar.gz" >/dev/null
+          tar -tzf "$RUNNER_TEMP/luci-outer/control.tar.gz" >/dev/null
+          echo "PASS: OpenWrt 23.05.6 x86/64 IPK payload and ELF ABI checks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openrung-openwrt-23.05-x86_64-ipk
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+ "$RUNNER_TEMP/luci-members.txt"
+          tar -xf "$GITHUB_WORKSPACE/$CLIENT" -C "$RUNNER_TEMP/client-outer"
+          tar -xf "$GITHUB_WORKSPACE/$LUCI" -C "$RUNNER_TEMP/luci-outer"
+          CLIENT_DATA="$(find "$RUNNER_TEMP/client-outer" -type f -name 'data.tar.*' -print -quit)"
+          LUCI_DATA="$(find "$RUNNER_TEMP/luci-outer" -type f -name 'data.tar.*' -print -quit)"
+          CLIENT_CONTROL="$(find "$RUNNER_TEMP/client-outer" -type f -name 'control.tar.*' -print -quit)"
+          LUCI_CONTROL="$(find "$RUNNER_TEMP/luci-outer" -type f -name 'control.tar.*' -print -quit)"
+          test -n "$CLIENT_DATA" && test -n "$LUCI_DATA"
+          test -n "$CLIENT_CONTROL" && test -n "$LUCI_CONTROL"
+          tar -xf "$CLIENT_DATA" -C "$RUNNER_TEMP/client"
+          tar -xf "$LUCI_DATA" -C "$RUNNER_TEMP/luci"
+          tar -tf "$CLIENT_CONTROL" >/dev/null
+          tar -tf "$LUCI_CONTROL" >/dev/null
           test -s "$RUNNER_TEMP/client/usr/libexec/openrung-client.bin"
           test -s "$RUNNER_TEMP/client/etc/init.d/openrung"
           readelf -h "$RUNNER_TEMP/client/usr/libexec/openrung-client.bin" | tee "$RUNNER_TEMP/elf.txt"
