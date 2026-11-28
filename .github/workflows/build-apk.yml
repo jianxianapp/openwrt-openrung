@@ -91,7 +91,7 @@ jobs:
           cp package/openrung-client/openrung-client-wrapper "$SDK/package/openrung-client/files/"
           cp package/openrung-client/openrung.config "$SDK/package/openrung-client/files/"
           cp package/openrung-client/openrung.init "$SDK/package/openrung-client/files/"
-          cp openrung-client.bin upstream/LICENSE upstream/THIRD_PARTY_NOTICES.md \
+          cp openrung-client.bin upstream/LICENSE upstream/THIRD_PARTY_NOTICES.md COPYRIGHT.md \
             "$SDK/package/openrung-client/files/"
 
           cp -a package/openrung-client/Makefile "$SDK/package/openrung-client/Makefile"
