@@ -417,24 +417,3 @@ jobs:
             out/*-source-*.tar.gz
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish IPK packages to the unified GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: openwrt-packages
-          name: "OpenRung OpenWrt Packages (APK + IPK)"
-          body: |
-            Unified OpenRung packages for OpenWrt.
-
-            - OpenWrt 25.12: download the APK files or openrung-openwrt-25.12-x86_64-bundle.zip.
-            - Older OpenWrt releases using opkg: download the IPK files or openrung-ipk.zip.
-
-            Individual package files are attached alongside both convenience ZIP archives.
-            The IPK packages are built by the original IPK workflow.
-            OpenRung upstream commit: ${{ env.OPENRUNG_COMMIT }}
-          files: |
-            ./*.ipk
-            ./IPK-SHA256SUMS
-            ./openrung-ipk.zip
-          fail_on_unmatched_files: true
-          make_latest: true
