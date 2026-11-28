@@ -62,7 +62,7 @@ jobs:
           from html.parser import HTMLParser
           from pathlib import Path
           from urllib.request import urlopen, urlretrieve
-          import hashlib, os, subprocess
+          import hashlib, os, subprocess, time
 
           target = os.environ["TARGET"]
           release = os.environ["RELEASE"]
@@ -78,12 +78,26 @@ jobs:
                       if href.startswith("openwrt-sdk-") and href.endswith((".tar.zst", ".tar.xz")):
                           self.links.append(href)
 
+          def fetch(url, attempts=6):
+              last = None
+              for attempt in range(attempts):
+                  try:
+                      with urlopen(url, timeout=60) as response:
+                          return response.read()
+                  except Exception as error:
+                      last = error
+                      if attempt + 1 < attempts:
+                          delay = min(60, 2 ** (attempt + 1))
+                          print(f"Transient download error for {url}: {error}; retrying in {delay}s")
+                          time.sleep(delay)
+              raise SystemExit(f"Unable to fetch {url} after {attempts} attempts: {last}")
+
           parser = Links()
-          parser.feed(urlopen(base, timeout=30).read().decode("utf-8"))
+          parser.feed(fetch(base).decode("utf-8"))
           if len(parser.links) != 1:
               raise SystemExit(f"Expected exactly one official SDK for {target}; found {parser.links}")
           sdk = parser.links[0]
-          sums = urlopen(base + "sha256sums", timeout=30).read().decode("utf-8")
+          sums = fetch(base + "sha256sums").decode("utf-8")
           matches = []
           for line in sums.splitlines():
               fields = line.split()
@@ -92,7 +106,7 @@ jobs:
           if len(matches) != 1:
               raise SystemExit(f"Official SHA256 entry missing or ambiguous for {sdk}")
           archive = Path("/tmp") / sdk
-          urlretrieve(base + sdk, archive)
+          archive.write_bytes(fetch(base + sdk))
           digest = hashlib.sha256()
           with archive.open("rb") as stream:
               for chunk in iter(lambda: stream.read(1024 * 1024), b""):
