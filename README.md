@@ -90,66 +90,9 @@ logread -e openrung | tail -50
 
 进入 OpenRung 页面，修改“本地监听端口”（1–65535），保存并应用后重启 OpenRung。状态栏会显示实际监听地址和端口。默认端口为 44025。
 
-## OpenWrt 25.12 APK 安装
+## 逐固件安装命令与使用说明
 
-OpenWrt 25.12 x86_64 使用 APK 包格式。下面命令会从统一 Release 下载两个 APK（稳定文件名），并安装、启用服务：
-
-```sh
-cd /tmp
-wget -O openrung-client_x86_64.apk https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/openrung-client_x86_64.apk
-wget -O luci-app-openrung_all.apk https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/luci-app-openrung_all.apk
-
-apk add --allow-untrusted ./openrung-client_x86_64.apk ./luci-app-openrung_all.apk
-
-uci set openrung.main.enabled='1'
-uci set openrung.main.mode='proxy'
-uci set openrung.main.proxy_port='44025'
-uci set openrung.main.passwall_guard='1'
-uci commit openrung
-
-/etc/init.d/openrung enable
-/etc/init.d/openrung restart
-sleep 5
-
-/etc/init.d/openrung status
-ubus call service list '{"name":"openrung"}'
-ss -lntp 2>/dev/null | grep ':44025' || netstat -lntp 2>/dev/null | grep ':44025'
-logread -e openrung | tail -50
-```
-
-也可以下载 [APK 合集 ZIP](https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/openrung-openwrt-25.12-x86_64-bundle.zip)，其中包含上述两个稳定命名的 APK。
-
-APK 由 OpenWrt 25.12.6 x86/64 官方 SDK 原生构建；原有 IPK 工作流继续保留，适用于使用 opkg 的旧版 OpenWrt。
-
-## 旧版 OpenWrt（opkg / IPK）命令行安装
-
-适用于仍使用 `opkg` 的 OpenWrt 版本。下面命令从统一 Release 下载稳定文件名的两个 IPK，无需手动选择版本号：
-
-```sh
-cd /tmp
-wget -O openrung-client_x86_64.ipk https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/openrung-client_x86_64.ipk
-wget -O luci-app-openrung_all.ipk https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/luci-app-openrung_all.ipk
-
-opkg install --force-reinstall ./openrung-client_x86_64.ipk
-opkg install --force-reinstall ./luci-app-openrung_all.ipk
-
-uci set openrung.main.enabled='1'
-uci set openrung.main.mode='proxy'
-uci set openrung.main.proxy_port='44025'
-uci set openrung.main.passwall_guard='1'
-uci commit openrung
-
-/etc/init.d/openrung enable
-/etc/init.d/openrung restart
-sleep 5
-
-/etc/init.d/openrung status
-ubus call service list '{"name":"openrung"}'
-ss -lntp 2>/dev/null | grep ':44025' || netstat -lntp 2>/dev/null | grep ':44025'
-logread -e openrung | tail -50
-```
-
-也可以下载 [IPK 合集 ZIP](https://github.com/mengxianbo/openwrt-openrung/releases/download/openwrt-packages/openrung-ipk.zip)，其中包含两个带版本号的 IPK 安装包。
+本仓库不再把历史 Release 的安装包链接作为推荐入口。七种固件的完整下载命令、SHA256 校验、APK/IPK 安装步骤、服务初始化、状态检查、LuCI 使用、升级、卸载和故障排查，统一见[《七固件安装使用说明》](./七固件安装使用说明.md)。请从[七固件统一正式版 v1.0.0](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.0.0)下载对应固件包。
 
 ## 许可证与源码对应关系
 
