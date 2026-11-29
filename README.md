@@ -10,6 +10,17 @@
 
 ## 当前唯一推荐正式版
 
+**一键安装命令（SSH 以 root 执行）：**
+
+```sh
+wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.0.0/install.sh
+chmod 755 /tmp/openrung-install.sh
+sh /tmp/openrung-install.sh
+```
+
+逐固件下载命令、SHA256 校验、安装后初始化、状态检查、LuCI 使用、升级卸载及故障排查，见[《七固件安装使用说明》](./七固件安装使用说明.md)。
+
+
 > **普通用户请只使用这一版：** [OpenRung x86_64 七固件统一正式版 v1.0.0](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.0.0)。七种固件的核心包与 LuCI 包集中在同一个 Release，按固件名称选择对应文件；每个安装包都有 `.sha256` 校验文件，另附 `SHA256SUMS`、`BUILD-MANIFEST.txt` 和中文安装说明。
 
 | 固件 | 核心客户端 | LuCI 管理界面 |
