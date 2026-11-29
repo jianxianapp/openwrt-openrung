@@ -6,7 +6,7 @@ on:
       - main
     paths:
       - "install.sh"
-      - "七固件安装使用说明.md"
+      - "INSTALL-GUIDE.md"
       - "RELEASE-NOTES.md"
       - ".github/workflows/update-unified-release.yml"
 
@@ -43,4 +43,4 @@ jobs:
             --title "OpenRung x86_64 七固件统一正式版 v1.0.0（自动识别 APK/IPK）" \
             --notes-file RELEASE-NOTES.md
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" \
-            install.sh "七固件安装使用说明.md" --clobber
+            install.sh INSTALL-GUIDE.md --clobber
