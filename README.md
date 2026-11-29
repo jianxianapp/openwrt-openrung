@@ -10,7 +10,7 @@
 
 ## 当前唯一推荐正式版
 
-> **普通用户请只使用这一版：** [OpenRung x86_64 七固件统一正式版 v1.0.0](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.0.0)。七种固件的核心包与 LuCI 包集中在同一个 Release，按固件名称选择对应文件；每个安装包都有 `.sha256` 校验文件，另附 `SHA256SUMS`、`BUILD-MANIFEST.txt`、中文安装说明和安装器。
+> **普通用户请只使用这一版：** [OpenRung x86_64 七固件统一正式版 v1.0.0](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.0.0)。七种固件的核心包与 LuCI 包集中在同一个 Release，按固件名称选择对应文件；每个安装包都有 `.sha256` 校验文件，另附 `SHA256SUMS`、`BUILD-MANIFEST.txt` 和中文安装说明。
 
 | 固件 | 核心客户端 | LuCI 管理界面 |
 |---|---|---|
@@ -27,8 +27,8 @@
 1. SSH 登录路由器，使用 `root` 用户。
 2. 打开上方唯一推荐 Release，按固件名称下载对应的两个安装包。
 3. 下载 `SHA256SUMS`，将它与本次 Release 的安装包放在同一目录，执行 `sha256sum -c SHA256SUMS` 校验。
-4. APK 固件执行：`apk add --allow-untrusted ./核心包.apk ./LuCI包.apk`。
-5. IPK 固件执行：`opkg install ./核心包.ipk && opkg install ./LuCI包.ipk`。
+4. 在一个干净的临时目录中只放入该固件对应的两个 APK，然后执行：`apk add --allow-untrusted ./*.apk`。
+5. 在一个干净的临时目录中只放入该固件对应的两个 IPK，然后执行：`opkg install ./*.ipk`。
 6. 安装后执行：
 
 ```sh
