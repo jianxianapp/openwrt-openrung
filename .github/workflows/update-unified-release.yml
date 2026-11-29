@@ -29,7 +29,7 @@ jobs:
           set -eux
           sh -n install.sh
           test -s install.sh
-          test -s "七固件安装使用说明.md"
+          test -s INSTALL-GUIDE.md
           test -s RELEASE-NOTES.md
 
       - name: 更新正式版说明并替换安装器附件
@@ -44,3 +44,4 @@ jobs:
             --notes-file RELEASE-NOTES.md
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" \
             install.sh INSTALL-GUIDE.md --clobber
+          gh release delete-asset "$TAG" default.md --repo "$GITHUB_REPOSITORY" --yes || true
