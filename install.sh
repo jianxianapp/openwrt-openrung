@@ -116,7 +116,7 @@ rm -f "$CLIENT" "$LUCI" SHA256SUMS selected.sha256
 fetch() {
   file="$1"
   say "下载：$file"
-  wget -q --show-progress -O "$file" "$BASE/$file" || die "下载失败：$file。请检查网络或正式版附件。"
+  wget -q -O "$file" "$BASE/$file" || die "下载失败：$file。请检查网络或正式版附件。"
   [ -s "$file" ] || die "下载文件为空：$file"
 }
 
