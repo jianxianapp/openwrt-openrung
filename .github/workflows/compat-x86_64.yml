@@ -110,6 +110,7 @@ jobs:
         env:
           EXPECTED_FORMAT: ${{ matrix.expected_format }}
           FIRMWARE_ID: ${{ matrix.id }}
+          SDK_URL: ${{ matrix.sdk_url }}
         run: |
           set -eux
           sdk="${SDK_DIR}"
