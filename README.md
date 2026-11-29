@@ -8,6 +8,62 @@
 
 > **许可证：** 本项目自编写的代码采用 **GNU GPL-3.0-or-later** 发布。项目集成的 OpenRung 客户端及其第三方组件仍须遵守各自上游许可证与版权声明；请同时查看 [LICENSE](./LICENSE) 和 [OpenRung 上游许可证](https://github.com/openrung/openrung/blob/main/LICENSE)。
 
+## 当前唯一推荐正式版
+
+> **普通用户请只使用这一版：** [OpenRung x86_64 七固件统一正式版 v1.0.0](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.0.0)。七种固件的核心包与 LuCI 包集中在同一个 Release，按固件名称选择对应文件；每个安装包都有 `.sha256` 校验文件，另附 `SHA256SUMS`、`BUILD-MANIFEST.txt`、中文安装说明和安装器。
+
+| 固件 | 核心客户端 | LuCI 管理界面 |
+|---|---|---|
+| OpenWrt 25.12.6 | `openrung-client-openwrt-25.12.6.apk` | `luci-app-openrung-openwrt-25.12.6.apk` |
+| OpenWrt 24.10.8 | `openrung-client-openwrt-24.10.8.ipk` | `luci-app-openrung-openwrt-24.10.8.ipk` |
+| ImmortalWrt 25.12.2 | `openrung-client-immortalwrt-25.12.2.apk` | `luci-app-openrung-immortalwrt-25.12.2.apk` |
+| LEDE x86_64 | `openrung-client-lede.ipk` | `luci-app-openrung-lede.ipk` |
+| iStoreOS x86_64 | `openrung-client-istoreos.apk` | `luci-app-openrung-istoreos.apk` |
+| KWRT x86_64 | `openrung-client-kwrt.apk` | `luci-app-openrung-kwrt.apk` |
+| X-WRT x86_64 | `openrung-client-x-wrt.apk` | `luci-app-openrung-x-wrt.apk` |
+
+### 推荐安装方式
+
+1. SSH 登录路由器，使用 `root` 用户。
+2. 打开上方唯一推荐 Release，按固件名称下载对应的两个安装包。
+3. 下载 `SHA256SUMS`，将它与本次 Release 的安装包放在同一目录，执行 `sha256sum -c SHA256SUMS` 校验。
+4. APK 固件执行：`apk add --allow-untrusted ./核心包.apk ./LuCI包.apk`。
+5. IPK 固件执行：`opkg install ./核心包.ipk && opkg install ./LuCI包.ipk`。
+6. 安装后执行：
+
+```sh
+uci set openrung.main.enabled='1'
+uci set openrung.main.mode='proxy'
+uci set openrung.main.proxy_port='44025'
+uci set openrung.main.passwall_guard='1'
+uci commit openrung
+/etc/init.d/openrung enable
+/etc/init.d/openrung restart
+```
+
+7. 检查运行状态：
+
+```sh
+/etc/init.d/openrung status
+ubus call service list '{"name":"openrung"}'
+ss -lntp 2>/dev/null | grep ':44025' || netstat -lntp 2>/dev/null | grep ':44025'
+logread -e openrung | tail -50
+```
+
+### 基本使用
+
+- 在 LuCI 页面打开 **OpenRung** 菜单进行配置。
+- 默认本地代理监听地址为 `127.0.0.1:44025`；仅绑定回环地址，不向 LAN 暴露无认证代理。
+- 节点筛选可使用国家代码、Relay ID、Relay Label；全部留空时由官方引擎自动选择。
+- 修改节点筛选条件并保存后，按项目当前流程重启 OpenWrt，让新配置在启动时生效；连接建立需要时间。
+- 服务进程运行或本地端口监听，只能证明本地服务启动，不能单独证明远端节点已连接；请结合实际网络访问结果判断。
+
+### 旧 Release 的处理
+
+旧 Release 和附件全部保留，供历史版本、旧构建和源码追溯使用；它们不再作为普通用户的推荐下载入口。今后请优先查看上方七固件统一正式版。
+
+---
+
 ## 当前实现
 
 - `openrung-client`：从官方 OpenRung 源码编译的 Linux amd64 CLI。
