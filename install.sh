@@ -4,7 +4,7 @@
 set -eu
 
 REPO="mengxianbo/openwrt-openrung"
-TAG="openrung-x86_64-universal-v1.0.0"
+TAG="openrung-x86_64-universal-v1.1.0"
 API_URL="https://api.github.com/repos/${REPO}/releases/tags/${TAG}"
 BASE=""
 WORK="/tmp/openrung-install"
@@ -162,9 +162,20 @@ done
 if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
   # Universal x86_64 detection: combine OpenWrt release variables, os-release,
   # package manager and ABI. Never select a package solely from CPU architecture.
-  ARCH="$(read_value DISTRIB_ARCH)"
-  [ -n "$ARCH" ] || ARCH="$(opkg print-architecture 2>/dev/null | awk '$1 == "arch" && $2 == "x86_64" {print $2; exit}')"
-  [ "$ARCH" = "x86_64" ] || die "系统报告的包架构为 $ARCH，不是已构建的 x86_64 ABI。"
+  # Confirm the package ABI using the active package manager, not CPU name alone.
+  if [ "$PM" = "apk" ]; then
+    ARCH="$(apk --print-arch 2>/dev/null || true)"
+    [ "$ARCH" = "x86_64" ] || die "APK 报告的包架构为 ${ARCH:-未知}，不是已构建的 x86_64 ABI。"
+    DIST_ARCH="$(read_value DISTRIB_ARCH)"
+    [ -z "$DIST_ARCH" ] || [ "$DIST_ARCH" = "x86_64" ] || die "固件 DISTRIB_ARCH=$DIST_ARCH 与 APK ABI=$ARCH 不一致。"
+  else
+    OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
+    printf '%s\\n' "$OPKG_ARCHES" | awk '$1 == "arch" && $2 == "x86_64" {found=1} END {exit !found}' \
+      || die "opkg 未明确声明 x86_64 软件包架构；拒绝仅凭 uname -m 安装。"
+    ARCH="x86_64"
+    DIST_ARCH="$(read_value DISTRIB_ARCH)"
+    [ -z "$DIST_ARCH" ] || [ "$DIST_ARCH" = "x86_64" ] || die "固件 DISTRIB_ARCH=$DIST_ARCH 与 opkg ABI=$ARCH 不一致。"
+  fi
 
   OS_ID="$(lower "$(read_value DISTRIB_ID)")"
   OS_DESC="$(lower "$(read_value DISTRIB_DESCRIPTION)")"
@@ -193,6 +204,7 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
         case "$PM:$RELEASE" in
           apk:25.12.6*) FW="openwrt-25.12.6" ;;
           opkg:24.10.8*) FW="openwrt-24.10.8" ;;
+          opkg:23.05.6*) FW="openwrt-23.05.6" ;;
           opkg:23.05*) FW="lede" ;;
           *) die "检测到 OpenWrt，但版本 $RELEASE / 包管理器 $PM 不在当前正式版已构建兼容范围内。" ;;
         esac
@@ -215,6 +227,8 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
       CLIENT="openrung-client-openwrt-25.12.6.apk"; LUCI="luci-app-openrung-openwrt-25.12.6.apk"; EXPECT_PM="apk" ;;
     openwrt-24.10.8)
       CLIENT="openrung-client-openwrt-24.10.8.ipk"; LUCI="luci-app-openrung-openwrt-24.10.8.ipk"; EXPECT_PM="opkg" ;;
+    openwrt-23.05.6)
+      CLIENT="openrung-client-openwrt-23.05.6.ipk"; LUCI="luci-app-openrung-openwrt-23.05.6.ipk"; EXPECT_PM="opkg" ;;
     immortalwrt-25.12.2)
       CLIENT="openrung-client-immortalwrt-25.12.2.apk"; LUCI="luci-app-openrung-immortalwrt-25.12.2.apk"; EXPECT_PM="apk" ;;
     lede)
@@ -235,7 +249,7 @@ fi
 
 [ "$PM" = "$EXPECT_PM" ] || die "当前包管理器 $PM 与所选包要求的 $EXPECT_PM 不一致。"
 
-# 固定使用用户指定的 v1.0.0 Release；不跟随 latest，也不回退到其他版本。
+# 固定使用用户指定的 v1.1.0 Release；不跟随 latest，也不回退到其他版本。
 say "正在验证指定正式版：$TAG"
 download "$API_URL" /tmp/openrung-release-info.json || die "无法获取指定 Release 信息；已停止安装。"
 # GitHub API 返回 JSON；提取三个固定顶层字段，避免依赖部分精简固件未预装的 jsonfilter。
