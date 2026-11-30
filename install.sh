@@ -58,7 +58,11 @@ read_value() {
     }
   ' /etc/openwrt_release 2>/dev/null
 }
-lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+lower() {
+  # BusyBox tr on some vendor firmware can corrupt character-class mappings
+  # (e.g. OpenWrt -> OwenWrt). Use awk's POSIX tolower() instead.
+  printf '%s\n' "$1" | awk '{ print tolower($0) }'
+}
 
 [ "$(id -u)" = "0" ] || die "请使用 root 用户执行。"
 [ -r /etc/openwrt_release ] || die "找不到 /etc/openwrt_release；本安装器仅适用于 OpenWrt 系列固件。"
