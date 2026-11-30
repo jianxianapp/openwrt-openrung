@@ -109,10 +109,6 @@ jobs:
             goarch: arm
             goarm: "5"
             package_arch: arm_arm926ej-s
-          - name: arm-fa526
-            goarch: arm
-            goarm: "5"
-            package_arch: arm_fa526
           - name: arm-xscale
             goarch: arm
             goarm: "5"
