@@ -22,7 +22,7 @@ download() {
   elif command -v curl >/dev/null 2>&1; then
     curl -fL --retry 3 --connect-timeout 20 -o "$output" "$url"
   elif command -v wget >/dev/null 2>&1; then
-    wget -q --tries=3 --timeout=30 -O "$output" "$url"
+    wget -q -O "$output" "$url"
   else
     die "缺少下载工具：请安装 uclient-fetch、curl 或 wget。"
   fi
