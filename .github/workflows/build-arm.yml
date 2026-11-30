@@ -104,7 +104,7 @@ jobs:
           import re
           p = Path("work/client/usr/share/openrung/THIRD_PARTY_NOTICES.md")
           s = p.read_text(encoding="utf-8")
-s = re.sub(r"<add contact / *repo issues URL>", "https://github.com/mengxianbo/openwrt-openrung/issues", s)
+          s = re.sub(r"<add contact /\s*repo issues URL>", "https://github.com/mengxianbo/openwrt-openrung/issues", s)
           s = s.replace("<add public repo URL>", "https://github.com/openrung/openrung")
           if "<add " in s:
               raise SystemExit("Unresolved distributor placeholder in THIRD_PARTY_NOTICES.md")
