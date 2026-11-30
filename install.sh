@@ -160,41 +160,55 @@ for cmd in sha256sum uci sed awk grep; do
 done
 
 if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
+  # Universal x86_64 detection: combine OpenWrt release variables, os-release,
+  # package manager and ABI. Never select a package solely from CPU architecture.
   ARCH="$(read_value DISTRIB_ARCH)"
-  OS_TEXT="$(lower "$ID $DESC $RELEASE")"
+  [ -n "$ARCH" ] || ARCH="$(opkg print-architecture 2>/dev/null | awk '$2 == 10 {print $2; exit}')"
+  [ "$ARCH" = "x86_64" ] || die "系统报告的包架构为 $ARCH，不是已构建的 x86_64 ABI。"
 
+  OS_ID="$(lower "$(read_value DISTRIB_ID)")"
+  OS_DESC="$(lower "$(read_value DISTRIB_DESCRIPTION)")"
+  OS_RELEASE="$(lower "$(read_value DISTRIB_RELEASE)")"
+  OS_TEXT="$(lower "$ID $DESC $RELEASE")"
+  OS_EXTRA=""
+  if [ -r /etc/os-release ]; then
+    OS_EXTRA="$(lower "$(sed -n -e 's/^ID=//p' -e 's/^ID_LIKE=//p' -e 's/^PRETTY_NAME=//p' -e 's/^VERSION_ID=//p' /etc/os-release | tr -d '\"')")"
+  fi
+  BOARD_TEXT=""
+  if command -v ubus >/dev/null 2>&1; then
+    BOARD_TEXT="$(lower "$(ubus call system board 2>/dev/null | tr '\n' ' ')")"
+  fi
+  DETECT_TEXT="$(lower "$OS_ID $OS_DESC $OS_RELEASE $OS_TEXT $OS_EXTRA $BOARD_TEXT")"
   FW="${OPENRUNG_FIRMWARE:-}"
 
-  # 先按可验证的版本、架构和包管理器识别旧版 OpenWrt 衍生固件。
-  # 不依赖 DISTRIB_ID / 厂商名称 / DESCRIPTION 中是否含有 openwrt 字样。
+  # First identify explicit distributions/derivatives from all available system metadata.
+  if [ -z "$FW" ]; then
+    case "$DETECT_TEXT" in
+      *istoreos*|*i-store-os*) FW="istoreos" ;;
+      *immortalwrt*) FW="immortalwrt-25.12.2" ;;
+      *x-wrt*|*xwrt*) FW="x-wrt" ;;
+      *kwrt*|*koolshare*) FW="kwrt" ;;
+      *lede*) FW="lede" ;;
+      *openwrt*)
+        case "$PM:$RELEASE" in
+          apk:25.12.6*) FW="openwrt-25.12.6" ;;
+          opkg:24.10.8*) FW="openwrt-24.10.8" ;;
+          opkg:23.05*) FW="lede" ;;
+          *) die "检测到 OpenWrt，但版本 $RELEASE / 包管理器 $PM 不在当前正式版已构建兼容范围内。" ;;
+        esac
+        ;;
+    esac
+  fi
+
+  # Kiddin' and other OpenWrt 23.05 derivatives may expose numeric DISTRIB_ID
+  # and omit the word OpenWrt from DESCRIPTION. Preserve this verified path.
   if [ -z "$FW" ] && [ "$PM" = "opkg" ]; then
     case "$RELEASE" in
       23.05*) FW="lede" ;;
     esac
   fi
 
-  if [ -z "$FW" ]; then
-    case "$OS_TEXT" in
-      *istoreos*) FW="istoreos" ;;
-      *immortalwrt*) FW="immortalwrt-25.12.2" ;;
-      *x-wrt*|*xwrt*) FW="x-wrt" ;;
-      *kwrt*) FW="kwrt" ;;
-      *lede*) FW="lede" ;;
-      *openwrt*)
-        case "$RELEASE" in
-          25.12.6*) FW="openwrt-25.12.6" ;;
-          24.10.8*) FW="openwrt-24.10.8" ;;
-          23.05*)
-            # Legacy OpenWrt 23.05 x86_64 uses opkg; select the
-            # generic x86_64 LEDE IPK pair shipped in this Release.
-            FW="lede"
-            ;;
-          *) die "OpenWrt 版本 $RELEASE 不在本正式版已构建兼容范围内。" ;;
-        esac
-        ;;
-      *) die "无法自动识别 x86_64 固件；请核对系统信息。" ;;
-    esac
-  fi
+  [ -n "$FW" ] || die "无法从固件 ID、版本、系统描述和 /etc/os-release 安全识别此 x86_64 固件；不会猜测安装包。"
 
   case "$FW" in
     openwrt-25.12.6)
@@ -213,8 +227,10 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
       CLIENT="openrung-client-x-wrt.apk"; LUCI="luci-app-openrung-x-wrt.apk"; EXPECT_PM="apk" ;;
     *) die "不支持的 x86_64 固件标识：$FW。" ;;
   esac
-  [ "$ARCH" = "x86_64" ] || die "DISTRIB_ARCH=$ARCH，不是 x86_64；为避免 ABI 不匹配已停止。"
+
+  [ "$PM" = "$EXPECT_PM" ] || die "固件识别结果 $FW 要求 $EXPECT_PM，但设备实际包管理器为 $PM。"
   CHECKSUMS="SHA256SUMS"
+  say "x86_64 通用识别信息：ID=$OS_ID RELEASE=$RELEASE PM=$PM ABI=$ARCH"
 fi
 
 [ "$PM" = "$EXPECT_PM" ] || die "当前包管理器 $PM 与所选包要求的 $EXPECT_PM 不一致。"
