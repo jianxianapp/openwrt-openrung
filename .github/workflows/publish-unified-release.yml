@@ -49,6 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           # Replace only the four SDK-built x86_64 distro packages; preserve
+          # Existing ARM and legacy assets remain untouched for rollback.
           # the previous release's remaining x86_64 and all ARM assets.
           find dist/sdk -type f \( \
             -name 'openrung-client-openwrt-*.apk' -o \
