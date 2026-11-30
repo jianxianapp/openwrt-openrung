@@ -30,6 +30,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Rolling 25.12-SNAPSHOT SDK. OpenRung is a static Go binary plus Lua UI;
+          # this package contains no kernel modules and is built against the current APK ABI.
+          - distro: OpenWrt
+            distro_slug: openwrt
+            sdk_base_url: "https://downloads.openwrt.org/releases"
+            release: "25.12-SNAPSHOT"
+            format: APK
+            sdk_file: "openwrt-sdk-25.12-SNAPSHOT-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
+            sdk_sha256: "1fca83ebd84e2393931b1b593b58df3a71e4eb38eeb7a89f46c0562885ca010c"
           - distro: OpenWrt
             distro_slug: openwrt
             sdk_base_url: "https://downloads.openwrt.org/releases"
