@@ -183,7 +183,8 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
   OS_TEXT="$(lower "$ID $DESC $RELEASE")"
   OS_EXTRA=""
   if [ -r /etc/os-release ]; then
-    OS_EXTRA="$(lower "$(sed -n -e 's/^ID=//p' -e 's/^ID_LIKE=//p' -e 's/^PRETTY_NAME=//p' -e 's/^VERSION_ID=//p' /etc/os-release | tr -d '\"')")"
+    # ID_LIKE describes compatibility ancestry, not the installed distribution.
+    OS_EXTRA="$(lower "$(sed -n -e 's/^ID=//p' -e 's/^PRETTY_NAME=//p' -e 's/^VERSION_ID=//p' /etc/os-release | tr -d '\\"')")"
   fi
   BOARD_TEXT=""
   if command -v ubus >/dev/null 2>&1; then
@@ -192,21 +193,35 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
   DETECT_TEXT="$(lower "$OS_ID $OS_DESC $OS_RELEASE $OS_TEXT $OS_EXTRA $BOARD_TEXT")"
   FW="${OPENRUNG_FIRMWARE:-}"
 
-  # First identify explicit distributions/derivatives from all available system metadata.
+  # Prefer the exact installed distribution ID. Do not let ID_LIKE or
+  # generic compatibility text override an explicit OpenWrt identity.
   if [ -z "$FW" ]; then
-    case "$DETECT_TEXT" in
-      *istoreos*|*i-store-os*) FW="istoreos" ;;
-      *immortalwrt*) FW="immortalwrt-25.12.2" ;;
-      *x-wrt*|*xwrt*) FW="x-wrt" ;;
-      *kwrt*|*koolshare*) FW="kwrt" ;;
-      *lede*) FW="lede" ;;
-      *openwrt*)
+    case "$OS_ID" in
+      openwrt)
         case "$PM:$RELEASE" in
           apk:25.12.6*) FW="openwrt-25.12.6" ;;
           opkg:24.10.8*) FW="openwrt-24.10.8" ;;
           opkg:23.05.6*) FW="openwrt-23.05.6" ;;
-          opkg:23.05*) FW="lede" ;;
-          *) die "检测到 OpenWrt，但版本 $RELEASE / 包管理器 $PM 不在当前正式版已构建兼容范围内。" ;;
+          apk:25.12-SNAPSHOT*|apk:SNAPSHOT*)
+            die "已正确识别为官方 OpenWrt $RELEASE（APK / x86_64），但当前 v1.1.0 正式版没有针对 SNAPSHOT 构建并验证的软件包。请等待加入 Snapshot 构建目标的新正式版；不会误选 LEDE IPK 或强装其他版本 APK。" ;;
+          *)
+            die "已识别为官方 OpenWrt，但版本 $RELEASE / 包管理器 $PM 不在当前正式版已构建兼容范围内。" ;;
+        esac
+        ;;
+      istoreos|i-store-os) FW="istoreos" ;;
+      immortalwrt) FW="immortalwrt-25.12.2" ;;
+      x-wrt|xwrt) FW="x-wrt" ;;
+      kwrt|koolshare) FW="kwrt" ;;
+      lede) FW="lede" ;;
+      *)
+        case "$DETECT_TEXT" in
+          *istoreos*|*i-store-os*) FW="istoreos" ;;
+          *immortalwrt*) FW="immortalwrt-25.12.2" ;;
+          *x-wrt*|*xwrt*) FW="x-wrt" ;;
+          *kwrt*|*koolshare*) FW="kwrt" ;;
+          *lede*)
+            [ "$PM" = "opkg" ] || die "系统描述含 LEDE 兼容标记，但实际包管理器为 $PM；拒绝将其识别为 LEDE IPK 固件。"
+            FW="lede" ;;
         esac
         ;;
     esac
