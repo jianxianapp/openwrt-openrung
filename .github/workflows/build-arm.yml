@@ -275,7 +275,7 @@ jobs:
       - name: Download ARM build artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: openrung-arm*-ipk
+          pattern: openrung-*-ipk
           path: out
           merge-multiple: true
 
