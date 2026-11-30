@@ -13,19 +13,30 @@
 **一键安装命令（SSH 以 root 执行；固定安装 openrung-x86_64-universal-v1.0.0）：**
 
 ```sh
+# SSH 登录 OpenWrt 后，以 root 身份完整复制执行
 URL="https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh"
-if command -v uclient-fetch >/dev/null 2>&1; then
-  uclient-fetch -q -O /tmp/openrung-install.sh "$URL"
-elif command -v curl >/dev/null 2>&1; then
-  curl -fL --retry 3 -o /tmp/openrung-install.sh "$URL"
-elif command -v wget >/dev/null 2>&1; then
-  wget -O /tmp/openrung-install.sh "$URL"
-else
-  echo "错误：请先安装 uclient-fetch、curl 或 wget"
+OUT="/tmp/openrung-install.sh"
+rm -f "$OUT"
+
+# 按实际 HTTPS 下载能力尝试，不能仅因 uclient-fetch 存在就假定它支持 TLS。
+if command -v curl >/dev/null 2>&1; then
+  curl -fL --retry 3 --connect-timeout 20 -o "$OUT" "$URL" || rm -f "$OUT"
+fi
+if [ ! -s "$OUT" ] && command -v wget >/dev/null 2>&1; then
+  wget -O "$OUT" "$URL" || rm -f "$OUT"
+fi
+if [ ! -s "$OUT" ] && command -v uclient-fetch >/dev/null 2>&1; then
+  uclient-fetch -q -O "$OUT" "$URL" || rm -f "$OUT"
+fi
+
+if [ ! -s "$OUT" ]; then
+  echo "错误：curl、wget、uclient-fetch 均无法下载 HTTPS 安装脚本。"
+  echo "请检查网络、TLS 支持和 CA 证书；不要执行空文件。"
   exit 1
 fi
-chmod 755 /tmp/openrung-install.sh
-sh /tmp/openrung-install.sh
+
+chmod 755 "$OUT"
+sh "$OUT"
 ```
 
 逐固件下载命令、SHA256 校验、安装后初始化、状态检查、LuCI 使用、升级卸载及故障排查，见[《七固件安装使用说明》](./七固件安装使用说明.md)。
