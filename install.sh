@@ -180,6 +180,13 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
   OS_ID="$(lower "$(read_value DISTRIB_ID)")"
   OS_DESC="$(lower "$(read_value DISTRIB_DESCRIPTION)")"
   OS_RELEASE="$(lower "$(read_value DISTRIB_RELEASE)")"
+  # Some vendor builds omit one or more OpenWrt release keys. Fall back to
+  # exact ID/VERSION_ID/PRETTY_NAME fields, never to ID_LIKE for distro identity.
+  if [ -r /etc/os-release ]; then
+    [ -n "$OS_ID" ] || OS_ID="$(lower "$(sed -n 's/^ID=//p' /etc/os-release | head -n 1 | tr -d '\\"')")"
+    [ -n "$OS_DESC" ] || OS_DESC="$(lower "$(sed -n 's/^PRETTY_NAME=//p' /etc/os-release | head -n 1 | tr -d '\\"')")"
+    [ -n "$OS_RELEASE" ] || OS_RELEASE="$(lower "$(sed -n 's/^VERSION_ID=//p' /etc/os-release | head -n 1 | tr -d '\\"')")"
+  fi
   OS_TEXT="$(lower "$ID $DESC $RELEASE")"
   OS_EXTRA=""
   if [ -r /etc/os-release ]; then
@@ -236,7 +243,7 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
     esac
   fi
 
-  [ -n "$FW" ] || die "无法从固件 ID、版本、系统描述和 /etc/os-release 安全识别此 x86_64 固件；不会猜测安装包。"
+  [ -n "$FW" ] || die "无法安全识别 x86_64 固件：ID=${OS_ID:-空} RELEASE=${RELEASE:-空} VERSION_ID=${OS_RELEASE:-空} PM=$PM ARCH=$ARCH DESC=${OS_DESC:-空}；请提交以上输出，不会猜测安装包。"
 
   case "$FW" in
     openwrt-25.12-snapshot)
