@@ -30,37 +30,74 @@ else
   die "未检测到 apk 或 opkg 包管理器。"
 fi
 
-# ARM 包目前仅发布 IPK：必须同时匹配 CPU 类型和 opkg 软件包架构。
+# ARM packages are published as IPK. Select only an exact ABI declared by opkg.
 case "$CPU_ARCH" in
   aarch64|arm64)
-    [ "$PM" = "opkg" ] || die "检测到 ARM64，但当前包管理器为 $PM；本次 ARM64 正式包为 IPK。"
+    [ "$PM" = "opkg" ] || die "检测到 ARM64，但当前包管理器为 $PM；ARM APK 尚未发布。"
     OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
-    printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])aarch64_generic([[:space:]]|$)' ||
-      die "CPU 为 ARM64，但 opkg 未声明 aarch64_generic；拒绝安装不匹配的软件包。"
     FW="arm64"
-    CLIENT="openrung-client-arm64.ipk"
-    LUCI="luci-app-openrung-arm64.ipk"
     CHECKSUMS="ARM-SHA256SUMS"
     EXPECT_PM="opkg"
-    ARCH="aarch64_generic"
+    case "$OPKG_ARCHES" in
+      *aarch64_cortex-a76*) ARCH="aarch64_cortex-a76"; SUFFIX="aarch64-cortex-a76" ;;
+      *aarch64_cortex-a72*) ARCH="aarch64_cortex-a72"; SUFFIX="aarch64-cortex-a72" ;;
+      *aarch64_cortex-a53*) ARCH="aarch64_cortex-a53"; SUFFIX="aarch64-cortex-a53" ;;
+      *aarch64_armv8-a*) ARCH="aarch64_armv8-a"; SUFFIX="aarch64-armv8-a" ;;
+      *aarch64_generic*) ARCH="aarch64_generic"; SUFFIX="arm64" ;;
+      *) die "opkg 未声明本项目已构建的 ARM64 软件包架构；拒绝安装。" ;;
+    esac
+    CLIENT="openrung-client-$SUFFIX.ipk"
+    LUCI="luci-app-openrung-$SUFFIX.ipk"
     ;;
   armv7l|armv7|arm)
-    [ "$PM" = "opkg" ] || die "检测到 ARMv7，但当前包管理器为 $PM；本次 ARMv7 正式包为 IPK。"
+    [ "$PM" = "opkg" ] || die "检测到 ARM32，但当前包管理器为 $PM；ARM APK 尚未发布。"
     OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
-    printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a7([[:space:]]|$)' ||
-      die "CPU 为 ARM32，但 opkg 未声明 arm_cortex-a7；本包仅适用于 ARMv7 Cortex-A7 ABI。"
-    FW="armv7"
-    CLIENT="openrung-client-arm32.ipk"
-    LUCI="luci-app-openrung-arm32.ipk"
+    FW="arm32"
     CHECKSUMS="ARM-SHA256SUMS"
     EXPECT_PM="opkg"
-    ARCH="arm_cortex-a7"
+    # Prefer the most specific ABI that the firmware explicitly advertises.
+    if printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a15_neon-vfpv4([[:space:]]|$)'; then
+      ARCH="arm_cortex-a15_neon-vfpv4"; SUFFIX="arm-cortex-a15"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a9_vfpv3-d16([[:space:]]|$)'; then
+      ARCH="arm_cortex-a9_vfpv3-d16"; SUFFIX="arm-cortex-a9-vfpv3-d16"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a9_vfpv3([[:space:]]|$)'; then
+      ARCH="arm_cortex-a9_vfpv3"; SUFFIX="arm-cortex-a9-vfpv3"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a9_neon([[:space:]]|$)'; then
+      ARCH="arm_cortex-a9_neon"; SUFFIX="arm-cortex-a9-neon"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a9([[:space:]]|$)'; then
+      ARCH="arm_cortex-a9"; SUFFIX="arm-cortex-a9"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a8_vfpv3([[:space:]]|$)'; then
+      ARCH="arm_cortex-a8_vfpv3"; SUFFIX="arm-cortex-a8"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a7_neon-vfpv4([[:space:]]|$)'; then
+      ARCH="arm_cortex-a7_neon-vfpv4"; SUFFIX="arm-cortex-a7-neon"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a7([[:space:]]|$)'; then
+      ARCH="arm_cortex-a7"; SUFFIX="arm32"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a5_neon-vfpv4([[:space:]]|$)'; then
+      ARCH="arm_cortex-a5_neon-vfpv4"; SUFFIX="arm-cortex-a5-neon"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a5([[:space:]]|$)'; then
+      ARCH="arm_cortex-a5"; SUFFIX="arm-cortex-a5"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_arm1176jzf-s_vfp([[:space:]]|$)'; then
+      ARCH="arm_arm1176jzf-s_vfp"; SUFFIX="arm-arm1176"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_mpcore_vfp([[:space:]]|$)'; then
+      ARCH="arm_mpcore_vfp"; SUFFIX="arm-mpcore"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_arm926ej-s([[:space:]]|$)'; then
+      ARCH="arm_arm926ej-s"; SUFFIX="arm-arm926"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_fa526([[:space:]]|$)'; then
+      ARCH="arm_fa526"; SUFFIX="arm-fa526"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_xscale([[:space:]]|$)'; then
+      ARCH="arm_xscale"; SUFFIX="arm-xscale"
+    else
+      die "opkg 未声明本项目已构建的 ARM32 软件包架构；拒绝安装。"
+    fi
+    CLIENT="openrung-client-$SUFFIX.ipk"
+    LUCI="luci-app-openrung-$SUFFIX.ipk"
     ;;
+
   x86_64|amd64)
     [ -r /etc/openwrt_release ] || die "找不到 /etc/openwrt_release；本安装器仅适用于 OpenWrt 系列固件。"
     ;;
   *)
-    die "暂不支持 CPU 架构：$CPU_ARCH。当前正式版仅包含 x86_64、ARM64(aarch64_generic) 和 ARMv7(arm_cortex-a7)。"
+    die "暂不支持 CPU 架构：$CPU_ARCH。当前正式版包含 x86_64，以及本项目已构建的 ARM64/ARM32 小端 ABI。"
     ;;
 esac
 
