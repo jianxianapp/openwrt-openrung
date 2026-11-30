@@ -78,27 +78,11 @@ logread -e openrung | tail -50
 - 节点筛选支持国家代码、Relay ID、Relay Label；全部留空时由官方引擎自动选择。
 - 进程运行或本地端口监听只证明本地服务已启动，不能单独证明远端节点已连接；还需进行实际网络访问测试。
 
-## 卸载
+## 统一卸载（APK / IPK 自动识别）
 
-卸载前建议先备份配置。以下命令会停止服务并移除程序包，默认保留 `/etc/config/openrung`：
+详细说明提供一条统一卸载脚本，自动识别 `apk` / `opkg`，先备份配置、停止并禁用服务，再卸载 `luci-app-openrung` 与 `openrung-client`，最后检查残留。默认保留 `/etc/config/openrung`，不会误删用户配置；彻底清理配置和备份需要另行确认执行。
 
-**APK 固件：**
-```sh
-/etc/init.d/openrung stop
-/etc/init.d/openrung disable
-apk del luci-app-openrung
-apk del openrung-client
-```
-
-**IPK 固件：**
-```sh
-/etc/init.d/openrung stop
-/etc/init.d/openrung disable
-opkg remove luci-app-openrung
-opkg remove openrung-client
-```
-
-完整的一键安装、逐固件手动下载、SHA256 校验、升级、自动识别卸载、配置备份与可选清理步骤，请查看[《七固件安装使用说明》](./七固件安装使用说明.md)。
+请按[《七固件安装使用说明》第 9 节](./七固件安装使用说明.md#9-统一停止禁用与卸载apk--ipk-自动识别)复制完整命令。该章节同时包含卸载结果检查、可选彻底清理和 APK/IPK 手动卸载方式。
 
 ## 项目实现与安全说明
 
