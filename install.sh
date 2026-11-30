@@ -30,10 +30,21 @@ else
   die "未检测到 apk 或 opkg 包管理器。"
 fi
 
-# ARM packages are published as IPK. Select only an exact ABI declared by opkg.
+# ARM supports APK on verified OpenWrt 25.12 armsr ABI targets and IPK on legacy opkg firmware.
 case "$CPU_ARCH" in
   aarch64|arm64)
-    [ "$PM" = "opkg" ] || die "检测到 ARM64，但当前包管理器为 $PM；ARM APK 尚未发布。"
+    if [ "$PM" = "apk" ]; then
+      ARCH="$(apk --print-arch 2>/dev/null || true)"
+      FW="arm64-apk"
+      CHECKSUMS="ARM-APK-SHA256SUMS"
+      EXPECT_PM="apk"
+      case "$ARCH" in
+        aarch64_generic)
+          CLIENT="openrung-client-arm64-aarch64_generic.apk"
+          LUCI="luci-app-openrung-arm64-aarch64_generic.apk" ;;
+        *) die "当前 ARM64 APK ABI=$ARCH 尚无本项目正式构建包；不会错误安装其他 ABI。" ;;
+      esac
+    else
     OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
     FW="arm64"
     CHECKSUMS="ARM-SHA256SUMS"
@@ -48,9 +59,21 @@ case "$CPU_ARCH" in
     esac
     CLIENT="openrung-client-$SUFFIX.ipk"
     LUCI="luci-app-openrung-$SUFFIX.ipk"
+    fi
     ;;
   armv7l|armv6l|armv5l|armv7|arm)
-    [ "$PM" = "opkg" ] || die "检测到 ARM32，但当前包管理器为 $PM；ARM APK 尚未发布。"
+    if [ "$PM" = "apk" ]; then
+      ARCH="$(apk --print-arch 2>/dev/null || true)"
+      FW="arm32-apk"
+      CHECKSUMS="ARM-APK-SHA256SUMS"
+      EXPECT_PM="apk"
+      case "$ARCH" in
+        arm_cortex-a15_neon-vfpv4)
+          CLIENT="openrung-client-arm32-arm_cortex-a15_neon-vfpv4.apk"
+          LUCI="luci-app-openrung-arm32-arm_cortex-a15_neon-vfpv4.apk" ;;
+        *) die "当前 ARM32 APK ABI=$ARCH 尚无本项目正式构建包；不会错误安装其他 ABI。" ;;
+      esac
+    else
     OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
     FW="arm32"
     CHECKSUMS="ARM-SHA256SUMS"
@@ -89,6 +112,7 @@ case "$CPU_ARCH" in
     fi
     CLIENT="openrung-client-$SUFFIX.ipk"
     LUCI="luci-app-openrung-$SUFFIX.ipk"
+    fi
     ;;
 
   x86_64|amd64)
@@ -159,7 +183,7 @@ say "LuCI 包：$LUCI"
 
 mkdir -p "$WORK"
 cd "$WORK"
-rm -f "$CLIENT" "$LUCI" SHA256SUMS ARM-SHA256SUMS selected.sha256
+rm -f "$CLIENT" "$LUCI" SHA256SUMS ARM-SHA256SUMS ARM-APK-SHA256SUMS selected.sha256
 
 fetch() {
   file="$1"
