@@ -1,6 +1,6 @@
 #!/bin/sh
 # OpenRung 七固件统一正式版安装器
-# 仅支持本 Release 已构建并验证的 x86_64 固件组合；不跨 ABI 猜测安装。
+# 仅安装本 Release 已构建的 x86_64、ARM64 和 ARMv7 目标；不跨 ABI 猜测安装。
 set -eu
 
 REPO="mengxianbo/openwrt-openrung"
@@ -18,6 +18,9 @@ lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
 [ "$(id -u)" = "0" ] || die "请使用 root 用户执行。"
 [ -r /etc/openwrt_release ] || die "找不到 /etc/openwrt_release；本安装器仅适用于 OpenWrt 系列固件。"
+ID="$(read_value DISTRIB_ID)"
+DESC="$(read_value DISTRIB_DESCRIPTION)"
+RELEASE="$(read_value DISTRIB_RELEASE)"
 CPU_ARCH="$(uname -m)"
 if command -v apk >/dev/null 2>&1; then
   PM="apk"
@@ -66,9 +69,6 @@ for cmd in wget sha256sum uci sed awk grep; do
 done
 
 if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
-  ID="$(read_value DISTRIB_ID)"
-  DESC="$(read_value DISTRIB_DESCRIPTION)"
-  RELEASE="$(read_value DISTRIB_RELEASE)"
   ARCH="$(read_value DISTRIB_ARCH)"
   OS_TEXT="$(lower "$ID $DESC $RELEASE")"
 
