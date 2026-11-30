@@ -4,8 +4,8 @@
 set -eu
 
 REPO="mengxianbo/openwrt-openrung"
-TAG=""
-API_URL="https://api.github.com/repos/${REPO}/releases/latest"
+TAG="openrung-x86_64-universal-v1.0.0"
+API_URL="https://api.github.com/repos/${REPO}/releases/tags/${TAG}"
 BASE=""
 WORK="/tmp/openrung-install"
 PORT="44025"
@@ -174,18 +174,17 @@ fi
 
 [ "$PM" = "$EXPECT_PM" ] || die "当前包管理器 $PM 与所选包要求的 $EXPECT_PM 不一致。"
 
-# The latest endpoint excludes drafts and prereleases.
-say "正在查询 GitHub 最新正式版"
-wget -q -O latest-release.json "$API_URL" || die "无法获取 GitHub 最新正式版信息；为避免安装旧版本，已停止。"
-TAG="$(jsonfilter -i latest-release.json -e '@.tag_name' 2>/dev/null || true)"
-PRERELEASE="$(jsonfilter -i latest-release.json -e '@.prerelease' 2>/dev/null || true)"
-DRAFT="$(jsonfilter -i latest-release.json -e '@.draft' 2>/dev/null || true)"
-[ -n "$TAG" ] || die "GitHub 未返回正式版标签；已停止安装。"
-case "$TAG" in *[!A-Za-z0-9._-]*) die "正式版标签包含非法字符：$TAG" ;; esac
-[ "$PRERELEASE" = "false" ] || die "最新版本属于预发布版或无法确认其状态；已停止。"
-[ "$DRAFT" = "false" ] || die "最新版本属于草稿或无法确认其状态；已停止。"
+# 固定使用用户指定的 v1.0.0 Release；不跟随 latest，也不回退到其他版本。
+say "正在验证指定正式版：$TAG"
+wget -q -O release-info.json "$API_URL" || die "无法获取指定 Release 信息；已停止安装。"
+RELEASE_TAG="$(jsonfilter -i release-info.json -e '@.tag_name' 2>/dev/null || true)"
+PRERELEASE="$(jsonfilter -i release-info.json -e '@.prerelease' 2>/dev/null || true)"
+DRAFT="$(jsonfilter -i release-info.json -e '@.draft' 2>/dev/null || true)"
+[ "$RELEASE_TAG" = "$TAG" ] || die "GitHub 返回的 Release 标签与指定版本不一致；已停止。"
+[ "$PRERELEASE" = "false" ] || die "指定版本属于预发布版或无法确认状态；已停止。"
+[ "$DRAFT" = "false" ] || die "指定版本属于草稿或无法确认状态；已停止。"
 BASE="https://github.com/${REPO}/releases/download/${TAG}"
-say "正式版标签：$TAG"
+say "固定正式版标签：$TAG"
 say "识别固件：$FW"
 say "系统版本：$RELEASE"
 say "系统架构：$ARCH"
@@ -195,7 +194,7 @@ say "LuCI 包：$LUCI"
 
 mkdir -p "$WORK"
 cd "$WORK"
-rm -f "$CLIENT" "$LUCI" SHA256SUMS ARM-SHA256SUMS ARM-APK-SHA256SUMS selected.sha256
+rm -f "$CLIENT" "$LUCI" SHA256SUMS ARM-SHA256SUMS ARM-APK-SHA256SUMS selected.sha256 release-info.json
 
 fetch() {
   file="$1"
