@@ -13,7 +13,7 @@
 **一键安装命令（SSH 以 root 执行）：**
 
 ```sh
-wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.0.0/install.sh
+wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh
 chmod 755 /tmp/openrung-install.sh
 sh /tmp/openrung-install.sh
 ```
@@ -21,7 +21,7 @@ sh /tmp/openrung-install.sh
 逐固件下载命令、SHA256 校验、安装后初始化、状态检查、LuCI 使用、升级卸载及故障排查，见[《七固件安装使用说明》](./七固件安装使用说明.md)。
 
 
-> **普通用户请只使用这一版：** [OpenRung x86_64 七固件统一正式版 v1.0.0](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.0.0)。七种固件的核心包与 LuCI 包集中在同一个 Release，按固件名称选择对应文件；每个安装包都有 `.sha256` 校验文件，另附 `SHA256SUMS`、`BUILD-MANIFEST.txt` 和中文安装说明。
+> **普通用户请只使用这一版：** [OpenRung x86_64 七固件统一正式版 v1.0.0](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.0.0)。原有 x86_64 七固件包与新增 ARM64、ARMv7 IPK 集中在同一个 Release。Release 只存放二进制安装包、校验清单和构建元数据；详细中文说明与安装脚本源码只保存在仓库。
 
 | 固件 | 核心客户端 | LuCI 管理界面 |
 |---|---|---|
@@ -92,7 +92,7 @@ logread -e openrung | tail -50
 
 ## 逐固件安装命令与使用说明
 
-本仓库不再把历史 Release 的安装包链接作为推荐入口。七种固件的完整下载命令、SHA256 校验、APK/IPK 安装步骤、服务初始化、状态检查、LuCI 使用、升级、卸载和故障排查，统一见[《七固件安装使用说明》](./七固件安装使用说明.md)。请从[七固件统一正式版 v1.0.0](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.0.0)下载对应固件包。
+本仓库不再把历史 Release 的安装包链接作为推荐入口。x86_64、ARM64 和 ARMv7 的完整下载命令、SHA256 校验、安装、初始化、检查、升级、卸载和故障排查，统一见[《七固件安装使用说明》](./七固件安装使用说明.md)。Release 只放安装包和校验文件。
 
 ## 许可证与源码对应关系
 
