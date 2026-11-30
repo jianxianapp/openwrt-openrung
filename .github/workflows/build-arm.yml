@@ -32,14 +32,91 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # ARM64: generic ARMv8-A baseline, packaged under each exact OpenWrt ABI.
           - name: arm64
             goarch: arm64
             goarm: ""
             package_arch: aarch64_generic
+          - name: aarch64-armv8-a
+            goarch: arm64
+            goarm: ""
+            package_arch: aarch64_armv8-a
+          - name: aarch64-cortex-a53
+            goarch: arm64
+            goarm: ""
+            package_arch: aarch64_cortex-a53
+          - name: aarch64-cortex-a72
+            goarch: arm64
+            goarm: ""
+            package_arch: aarch64_cortex-a72
+          - name: aarch64-cortex-a76
+            goarch: arm64
+            goarm: ""
+            package_arch: aarch64_cortex-a76
+
+          # ARMv7-A (Go ARMv7); each package keeps its exact OpenWrt architecture.
           - name: arm32
             goarch: arm
             goarm: "7"
             package_arch: arm_cortex-a7
+          - name: arm-cortex-a5
+            goarch: arm
+            goarm: "7"
+            package_arch: arm_cortex-a5
+          - name: arm-cortex-a5-neon
+            goarch: arm
+            goarm: "7"
+            package_arch: arm_cortex-a5_neon-vfpv4
+          - name: arm-cortex-a7-neon
+            goarch: arm
+            goarm: "7"
+            package_arch: arm_cortex-a7_neon-vfpv4
+          - name: arm-cortex-a8
+            goarch: arm
+            goarm: "7"
+            package_arch: arm_cortex-a8_vfpv3
+          - name: arm-cortex-a9
+            goarch: arm
+            goarm: "7"
+            package_arch: arm_cortex-a9
+          - name: arm-cortex-a9-neon
+            goarch: arm
+            goarm: "7"
+            package_arch: arm_cortex-a9_neon
+          - name: arm-cortex-a9-vfpv3
+            goarch: arm
+            goarm: "7"
+            package_arch: arm_cortex-a9_vfpv3
+          - name: arm-cortex-a9-vfpv3-d16
+            goarch: arm
+            goarm: "7"
+            package_arch: arm_cortex-a9_vfpv3-d16
+          - name: arm-cortex-a15
+            goarch: arm
+            goarm: "7"
+            package_arch: arm_cortex-a15_neon-vfpv4
+
+          # ARMv6 and ARMv5TE targets use separate Go instruction baselines.
+          - name: arm-arm1176
+            goarch: arm
+            goarm: "6"
+            package_arch: arm_arm1176jzf-s_vfp
+          - name: arm-mpcore
+            goarch: arm
+            goarm: "6"
+            package_arch: arm_mpcore_vfp
+          - name: arm-arm926
+            goarch: arm
+            goarm: "5"
+            package_arch: arm_arm926ej-s
+          - name: arm-fa526
+            goarch: arm
+            goarm: "5"
+            package_arch: arm_fa526
+          - name: arm-xscale
+            goarch: arm
+            goarm: "5"
+            package_arch: arm_xscale
 
     steps:
       - name: Checkout packaging repository
@@ -205,14 +282,26 @@ jobs:
       - name: Verify and create ARM checksum manifest
         run: |
           set -eux
+          # Keep the original stable filenames and verify every architecture build.
           test -s out/openrung-client-arm64.ipk
           test -s out/luci-app-openrung-arm64.ipk
           test -s out/openrung-client-arm32.ipk
           test -s out/luci-app-openrung-arm32.ipk
+          CLIENT_COUNT="$(find out -maxdepth 1 -type f -name 'openrung-client-*.ipk' | wc -l)"
+          LUCI_COUNT="$(find out -maxdepth 1 -type f -name 'luci-app-openrung-*.ipk' | wc -l)"
+          test "$CLIENT_COUNT" -ge 1
+          test "$LUCI_COUNT" -ge 1
           for pkg in out/*.ipk; do
             test -s "$pkg"
             gzip -t "$pkg"
             tar -tzf "$pkg" >/dev/null
+            mkdir -p verify
+            tar -xzf "$pkg" -C verify
+            gzip -t verify/control.tar.gz
+            gzip -t verify/data.tar.gz
+            tar -xOzf verify/control.tar.gz ./control | grep -q '^Package: '
+            tar -xOzf verify/control.tar.gz ./control | grep -q '^Architecture: '
+            rm -rf verify
           done
           (cd out && sha256sum *.ipk > ARM-SHA256SUMS)
           cat out/ARM-SHA256SUMS
@@ -222,10 +311,7 @@ jobs:
         with:
           tag_name: openrung-x86_64-universal-v1.0.0
           files: |
-            out/openrung-client-arm64.ipk
-            out/luci-app-openrung-arm64.ipk
-            out/openrung-client-arm32.ipk
-            out/luci-app-openrung-arm32.ipk
+            out/*.ipk
             out/ARM-SHA256SUMS
           fail_on_unmatched_files: true
           overwrite_files: true
