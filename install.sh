@@ -10,8 +10,24 @@ BASE=""
 WORK="/tmp/openrung-install"
 PORT="44025"
 
-say() { printf '%s\n' "[OpenRung] $*"; }
-die() { printf '%s\n' "[OpenRung] 错误：$*" >&2; exit 1; }
+say() { printf '%s\\n' "[OpenRung] $*"; }
+die() { printf '%s\\n' "[OpenRung] 错误：$*" >&2; exit 1; }
+
+# 兼容 OpenWrt BusyBox wget、uclient-fetch 和 curl，避免不同固件下载器差异。
+download() {
+  url="$1"
+  output="$2"
+  if command -v uclient-fetch >/dev/null 2>&1; then
+    uclient-fetch -q -O "$output" "$url"
+  elif command -v curl >/dev/null 2>&1; then
+    curl -fL --retry 3 --connect-timeout 20 -o "$output" "$url"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q --tries=3 --timeout=30 -O "$output" "$url"
+  else
+    die "缺少下载工具：请安装 uclient-fetch、curl 或 wget。"
+  fi
+  [ -s "$output" ] || die "下载结果为空：$url"
+}
 read_value() {
   sed -n "s/^$1=//p" /etc/openwrt_release 2>/dev/null | head -n 1 | tr -d "'\""
 }
@@ -124,7 +140,7 @@ case "$CPU_ARCH" in
     ;;
 esac
 
-for cmd in wget sha256sum uci sed awk grep jsonfilter; do
+for cmd in sha256sum uci sed awk grep; do
   command -v "$cmd" >/dev/null 2>&1 || die "缺少命令：$cmd"
 done
 
@@ -176,10 +192,11 @@ fi
 
 # 固定使用用户指定的 v1.0.0 Release；不跟随 latest，也不回退到其他版本。
 say "正在验证指定正式版：$TAG"
-wget -q -O /tmp/openrung-release-info.json "$API_URL" || die "无法获取指定 Release 信息；已停止安装。"
-RELEASE_TAG="$(jsonfilter -i /tmp/openrung-release-info.json -e '@.tag_name' 2>/dev/null || true)"
-PRERELEASE="$(jsonfilter -i /tmp/openrung-release-info.json -e '@.prerelease' 2>/dev/null || true)"
-DRAFT="$(jsonfilter -i /tmp/openrung-release-info.json -e '@.draft' 2>/dev/null || true)"
+download "$API_URL" /tmp/openrung-release-info.json || die "无法获取指定 Release 信息；已停止安装。"
+# GitHub API 返回 JSON；提取三个固定顶层字段，避免依赖部分精简固件未预装的 jsonfilter。
+RELEASE_TAG="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' /tmp/openrung-release-info.json | head -n 1)"
+PRERELEASE="$(sed -n 's/.*"prerelease"[[:space:]]*:[[:space:]]*\\(true\\|false\\).*/\\1/p' /tmp/openrung-release-info.json | head -n 1)"
+DRAFT="$(sed -n 's/.*"draft"[[:space:]]*:[[:space:]]*\\(true\\|false\\).*/\\1/p' /tmp/openrung-release-info.json | head -n 1)"
 [ "$RELEASE_TAG" = "$TAG" ] || die "GitHub 返回的 Release 标签与指定版本不一致；已停止。"
 [ "$PRERELEASE" = "false" ] || die "指定版本属于预发布版或无法确认状态；已停止。"
 [ "$DRAFT" = "false" ] || die "指定版本属于草稿或无法确认状态；已停止。"
@@ -200,8 +217,7 @@ rm -f "$CLIENT" "$LUCI" SHA256SUMS ARM-SHA256SUMS ARM-APK-SHA256SUMS selected.sh
 fetch() {
   file="$1"
   say "下载：$file"
-  wget -q -O "$file" "$BASE/$file" || die "下载失败：$file。请检查网络或正式版附件。"
-  [ -s "$file" ] || die "下载文件为空：$file"
+  download "$BASE/$file" "$file" || die "下载失败：$file。请检查网络、TLS 证书或正式版附件。"
 }
 
 fetch "$CHECKSUMS"
