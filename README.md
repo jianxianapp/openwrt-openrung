@@ -1,14 +1,14 @@
-# OpenRung for OpenWrt (x86_64)
+# OpenRung for OpenWrt (x86_64 / ARM64 / ARMv7)
 
 ![Open Source](https://img.shields.io/badge/Open%20Source-Public%20Repository-blue?logo=github)
-![Platform](https://img.shields.io/badge/Platform-OpenWrt%20x86__64-blue)
+![Platform](https://img.shields.io/badge/Platform-OpenWrt%20x86__64%20%7C%20ARM64%20%7C%20ARMv7-blue)
 ![Build](https://img.shields.io/badge/Build-GitHub%20Actions-success)
 
-面向 KWRT/OpenWrt x86_64 的 OpenRung CLI + LuCI 管理包。
+面向 OpenWrt 系列固件的 OpenRung CLI + LuCI 管理包，包含原有 x86_64 七固件包，以及新增 ARM64、ARMv7 IPK。
 
 > **许可证：** 本项目自编写的代码采用 **GNU GPL-3.0-or-later** 发布。项目集成的 OpenRung 客户端及其第三方组件仍须遵守各自上游许可证与版权声明；请同时查看 [LICENSE](./LICENSE) 和 [OpenRung 上游许可证](https://github.com/openrung/openrung/blob/main/LICENSE)。
 
-## 当前唯一推荐正式版
+## 当前唯一推荐正式版（保留原 x86_64 资产，增加 ARM64 / ARMv7）
 
 **一键安装命令（SSH 以 root 执行）：**
 
@@ -140,3 +140,14 @@ logread -e openrung | tail -50
 [⭐ Star this project](https://github.com/mengxianbo/openwrt-openrung) · [View Repository](https://github.com/mengxianbo/openwrt-openrung)
 
 </div>
+
+
+### ARM 架构支持
+
+| 架构 | OpenWrt package arch | 格式 | 说明 |
+|---|---|---|---|
+| ARM64 | `aarch64_generic` | IPK | 新增 |
+| ARMv7 | `arm_cortex-a7` | IPK | `GOARM=7`，Cortex-A7 目标 |
+| x86_64 | 按原七固件包 | 原 APK/IPK | 原正式版资产保持不变 |
+
+ARM 使用单独的 `ARM-SHA256SUMS`。自动安装脚本会同时核对 CPU 架构、opkg 声明架构和包管理器；不匹配即停止。ARMv5/v6、其他 ARM32 ABI 以及未验证的 ARM64 package arch 不在本次支持范围内。完整命令见[《七固件安装使用说明》](./七固件安装使用说明.md)。
