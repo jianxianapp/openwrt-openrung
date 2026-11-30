@@ -67,6 +67,8 @@ jobs:
           for file in \
             openrung-client-openwrt-25.12.6.apk \
             luci-app-openrung-openwrt-25.12.6.apk \
+            openrung-client-openwrt-25.12-SNAPSHOT.apk \
+            luci-app-openrung-openwrt-25.12-SNAPSHOT.apk \
             openrung-client-openwrt-24.10.8.ipk \
             luci-app-openrung-openwrt-24.10.8.ipk \
             openrung-client-openwrt-23.05.6.ipk \
@@ -107,6 +109,7 @@ jobs:
           - OpenWrt 23.05.6（IPK）
           - OpenWrt 24.10.8（IPK）
           - OpenWrt 25.12.6（APK）
+- OpenWrt 25.12-SNAPSHOT（APK，滚动构建）
           - ImmortalWrt 25.12.2（APK）
 
           一键安装器现固定从本版本下载，并依据固件信息、包管理器和 ABI 选择对应安装包。未知或不匹配的 ABI 会停止安装。
@@ -125,8 +128,8 @@ jobs:
 
           v1.0.0 Release 不作修改，继续保留供回滚。
           EOF
-          gh release create "$TAG" dist/release/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$SOURCE_SHA" \
-            --title "OpenRung 七固件统一正式版 v1.1.0（x86_64 + ARM64 + ARMv7）" \
+          # v1.1.0 already exists: update its assets in place, preserving the tag and ARM assets.
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "OpenRung x86_64 通用正式版 v1.1.0（含 ARM 兼容资产）" \
             --notes-file dist/RELEASE-NOTES.md
+          gh release upload "$TAG" dist/release/* --repo "$GITHUB_REPOSITORY" --clobber
