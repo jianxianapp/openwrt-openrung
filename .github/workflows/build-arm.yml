@@ -12,11 +12,14 @@ on:
       - "package/**"
       - "COPYRIGHT.md"
       - "DISTRIBUTION-NOTICE-ADDENDUM.md"
+      - "install.sh"
+      - "README.md"
+      - "七固件安装使用说明.md"
       - "LICENSE"
       - ".github/workflows/build-arm.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: openrung-arm-build
@@ -158,8 +161,8 @@ jobs:
 
           python3 build_ipk.py work/client "out/openrung-client_${VERSION}_${PACKAGE_ARCH}.ipk"
           python3 build_ipk.py work/luci "out/luci-app-openrung_${VERSION}_all.ipk"
-          cp "out/openrung-client_${VERSION}_${PACKAGE_ARCH}.ipk" "out/openrung-client_${PACKAGE_ARCH}.ipk"
-          cp "out/luci-app-openrung_${VERSION}_all.ipk" "out/luci-app-openrung_all.ipk"
+          cp "out/openrung-client_${VERSION}_${PACKAGE_ARCH}.ipk" "out/openrung-client-${BUILD_NAME}.ipk"
+          cp "out/luci-app-openrung_${VERSION}_all.ipk" "out/luci-app-openrung-${BUILD_NAME}.ipk"
 
           for pkg in out/*.ipk; do
             gzip -t "$pkg"
@@ -176,7 +179,7 @@ jobs:
           sh -n package/openrung-client/openrung-client-wrapper
           sh -n package/openrung-client/openrung.init
           sh -n package/openrung-client/openrung.postinst
-          sha256sum out/*.ipk > out/SHA256SUMS
+          sha256sum out/*.ipk > out/ARM-SHA256SUMS
           cat out/SHA256SUMS
           ls -lh out/
 
@@ -187,3 +190,42 @@ jobs:
           path: out/*
           if-no-files-found: error
           retention-days: 30
+
+  publish-arm-release-assets:
+    needs: build-arm
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download ARM build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: openrung-arm*-ipk
+          path: out
+          merge-multiple: true
+
+      - name: Verify and create ARM checksum manifest
+        run: |
+          set -eux
+          test -s out/openrung-client-arm64.ipk
+          test -s out/luci-app-openrung-arm64.ipk
+          test -s out/openrung-client-arm32.ipk
+          test -s out/luci-app-openrung-arm32.ipk
+          for pkg in out/*.ipk; do
+            test -s "$pkg"
+            gzip -t "$pkg"
+            tar -tzf "$pkg" >/dev/null
+          done
+          (cd out && sha256sum *.ipk > ARM-SHA256SUMS)
+          cat out/ARM-SHA256SUMS
+
+      - name: Add ARM packages to the existing unified formal release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: openrung-x86_64-universal-v1.0.0
+          files: |
+            out/openrung-client-arm64.ipk
+            out/luci-app-openrung-arm64.ipk
+            out/openrung-client-arm32.ipk
+            out/luci-app-openrung-arm32.ipk
+            out/ARM-SHA256SUMS
+          fail_on_unmatched_files: true
+          overwrite_files: true
