@@ -180,7 +180,7 @@ jobs:
           sh -n package/openrung-client/openrung.init
           sh -n package/openrung-client/openrung.postinst
           sha256sum out/*.ipk > out/ARM-SHA256SUMS
-          cat out/SHA256SUMS
+          cat out/ARM-SHA256SUMS
           ls -lh out/
 
       - name: Upload ARM packages
