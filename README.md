@@ -13,7 +13,17 @@
 **一键安装命令（SSH 以 root 执行；固定安装 openrung-x86_64-universal-v1.0.0）：**
 
 ```sh
-wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh
+URL="https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh"
+if command -v uclient-fetch >/dev/null 2>&1; then
+  uclient-fetch -q -O /tmp/openrung-install.sh "$URL"
+elif command -v curl >/dev/null 2>&1; then
+  curl -fL --retry 3 -o /tmp/openrung-install.sh "$URL"
+elif command -v wget >/dev/null 2>&1; then
+  wget -O /tmp/openrung-install.sh "$URL"
+else
+  echo "错误：请先安装 uclient-fetch、curl 或 wget"
+  exit 1
+fi
 chmod 755 /tmp/openrung-install.sh
 sh /tmp/openrung-install.sh
 ```
