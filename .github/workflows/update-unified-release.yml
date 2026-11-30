@@ -49,3 +49,4 @@ jobs:
           gh release delete-asset "$TAG" INSTALL-GUIDE.md --repo "$GITHUB_REPOSITORY" --yes || true
           gh release delete-asset "$TAG" install.sh --repo "$GITHUB_REPOSITORY" --yes || true
           gh release delete-asset "$TAG" default.md --repo "$GITHUB_REPOSITORY" --yes || true
+          gh release delete-asset "$TAG" default.txt --repo "$GITHUB_REPOSITORY" --yes || true
