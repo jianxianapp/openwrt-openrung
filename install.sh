@@ -82,8 +82,6 @@ case "$CPU_ARCH" in
       ARCH="arm_mpcore_vfp"; SUFFIX="arm-mpcore"
     elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_arm926ej-s([[:space:]]|$)'; then
       ARCH="arm_arm926ej-s"; SUFFIX="arm-arm926"
-    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_fa526([[:space:]]|$)'; then
-      ARCH="arm_fa526"; SUFFIX="arm-fa526"
     elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_xscale([[:space:]]|$)'; then
       ARCH="arm_xscale"; SUFFIX="arm-xscale"
     else
