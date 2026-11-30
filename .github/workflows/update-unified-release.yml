@@ -8,6 +8,8 @@ on:
       - "install.sh"
       - "INSTALL-GUIDE.md"
       - "RELEASE-NOTES.md"
+      - "七固件安装使用说明.md"
+      - "README.md"
       - ".github/workflows/update-unified-release.yml"
 
 permissions:
@@ -40,7 +42,7 @@ jobs:
           TAG="openrung-x86_64-universal-v1.0.0"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
-            --title "OpenRung x86_64 七固件统一正式版 v1.0.0（自动识别 APK/IPK）" \
+            --title "OpenRung 七固件统一正式版 v1.0.0（x86_64 + ARM64 + ARMv7）" \
             --notes-file RELEASE-NOTES.md
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" \
             install.sh INSTALL-GUIDE.md --clobber
