@@ -87,7 +87,7 @@ cat > /tmp/openrung-uninstall.sh <<'OPENRUNG_UNINSTALL'
 #!/bin/sh
 set -u
 
-say() { printf '%s\\n' "[OpenRung 卸载] $*"; }
+say() { printf '%s\n' "[OpenRung 卸载] $*"; }
 fail() { say "错误：$*"; exit 1; }
 
 [ "$(id -u)" = "0" ] || fail "请使用 root 用户执行。"
