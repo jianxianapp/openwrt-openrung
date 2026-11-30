@@ -164,6 +164,15 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
   OS_TEXT="$(lower "$ID $DESC $RELEASE")"
 
   FW="${OPENRUNG_FIRMWARE:-}"
+
+  # 先按可验证的版本、架构和包管理器识别旧版 OpenWrt 衍生固件。
+  # 不依赖 DISTRIB_ID / 厂商名称 / DESCRIPTION 中是否含有 openwrt 字样。
+  if [ -z "$FW" ] && [ "$PM" = "opkg" ]; then
+    case "$RELEASE" in
+      23.05*) FW="lede" ;;
+    esac
+  fi
+
   if [ -z "$FW" ]; then
     case "$OS_TEXT" in
       *istoreos*) FW="istoreos" ;;
