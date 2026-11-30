@@ -266,3 +266,65 @@ opkg remove openrung-client
 ## 9. 兼容性边界
 
 本版是七种已列出的 x86_64 构建组合，不是所有固件版本、所有 CPU 架构无条件兼容。固件的 libc、ABI、依赖和包管理器可能不同。安装器只在识别到已列出的组合且包格式匹配时继续；未知组合安全停止。
+
+---
+
+## 10. ARM64 / ARMv7 统一正式版支持
+
+本仓库的七固件统一正式版在保留原有 x86_64 七种固件安装包及原有校验清单 `SHA256SUMS` 的基础上，新增以下 ARM IPK：
+
+| 设备架构 | OpenWrt 软件包架构 | 核心包 | LuCI 包 | 包格式 |
+|---|---|---|---|---|
+| ARM64 | `aarch64_generic` | `openrung-client-arm64.ipk` | `luci-app-openrung-arm64.ipk` | IPK |
+| ARMv7 / Cortex-A7 | `arm_cortex-a7` | `openrung-client-arm32.ipk` | `luci-app-openrung-arm32.ipk` | IPK |
+
+ARM 包通过独立的 `ARM-SHA256SUMS` 校验，不能与 x86_64 的 `SHA256SUMS` 混用。ARM 目前只构建 IPK；没有发布 ARM APK。
+
+### ARM 自动安装
+
+统一安装器会读取 `uname -m` 和 `opkg print-architecture`，并同时校验 CPU 与软件包架构。匹配后才会下载对应包：
+
+```sh
+wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh
+chmod 755 /tmp/openrung-install.sh
+sh /tmp/openrung-install.sh
+```
+
+也可直接运行上方正式版中的 `install.sh`。ARM 设备必须使用 opkg；架构不匹配时安装器会停止，不会强制安装。
+
+### 手动安装 ARM64
+
+```sh
+mkdir -p /tmp/openrung-arm && cd /tmp/openrung-arm
+BASE="https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.0.0"
+wget -O ARM-SHA256SUMS "$BASE/ARM-SHA256SUMS"
+wget -O openrung-client-arm64.ipk "$BASE/openrung-client-arm64.ipk"
+wget -O luci-app-openrung-arm64.ipk "$BASE/luci-app-openrung-arm64.ipk"
+grep -E '  (openrung-client-arm64\.ipk|luci-app-openrung-arm64\.ipk)$' ARM-SHA256SUMS | sha256sum -c -
+opkg install ./openrung-client-arm64.ipk
+opkg install ./luci-app-openrung-arm64.ipk
+```
+
+### 手动安装 ARMv7
+
+```sh
+mkdir -p /tmp/openrung-arm && cd /tmp/openrung-arm
+BASE="https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.0.0"
+wget -O ARM-SHA256SUMS "$BASE/ARM-SHA256SUMS"
+wget -O openrung-client-arm32.ipk "$BASE/openrung-client-arm32.ipk"
+wget -O luci-app-openrung-arm32.ipk "$BASE/luci-app-openrung-arm32.ipk"
+grep -E '  (openrung-client-arm32\.ipk|luci-app-openrung-arm32\.ipk)$' ARM-SHA256SUMS | sha256sum -c -
+opkg install ./openrung-client-arm32.ipk
+opkg install ./luci-app-openrung-arm32.ipk
+```
+
+安装后按本说明第 4、5 节执行初始化和状态检查。卸载命令仍为：
+
+```sh
+/etc/init.d/openrung stop
+/etc/init.d/openrung disable
+opkg remove luci-app-openrung
+opkg remove openrung-client
+```
+
+**兼容性边界：** ARM32 构建仅针对 Go `GOARM=7` 与 OpenWrt `arm_cortex-a7`，不是 ARMv5、ARMv6 或所有 32 位 ARM。ARM64 当前验证目标为 `aarch64_generic`，不能据此承诺适配所有 ARM64 子架构。安装器只对明确匹配的目标放行。
