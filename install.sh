@@ -49,7 +49,7 @@ case "$CPU_ARCH" in
     CLIENT="openrung-client-$SUFFIX.ipk"
     LUCI="luci-app-openrung-$SUFFIX.ipk"
     ;;
-  armv7l|armv7|arm)
+  armv7l|armv6l|armv5l|armv7|arm)
     [ "$PM" = "opkg" ] || die "检测到 ARM32，但当前包管理器为 $PM；ARM APK 尚未发布。"
     OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
     FW="arm32"
