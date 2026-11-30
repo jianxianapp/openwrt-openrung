@@ -1,0 +1,189 @@
+name: Build OpenRung ARM packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      openrung_ref:
+        description: "OpenRung upstream git ref (tag/branch/commit)"
+        required: false
+        default: "main"
+  push:
+    paths:
+      - "package/**"
+      - "COPYRIGHT.md"
+      - "DISTRIBUTION-NOTICE-ADDENDUM.md"
+      - "LICENSE"
+      - ".github/workflows/build-arm.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openrung-arm-build
+  cancel-in-progress: false
+
+jobs:
+  build-arm:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: arm64
+            goarch: arm64
+            goarm: ""
+            package_arch: aarch64_generic
+          - name: arm32
+            goarch: arm
+            goarm: "7"
+            package_arch: arm_cortex-a7
+
+    steps:
+      - name: Checkout packaging repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential file python3
+
+      - name: Set Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.5"
+          cache: false
+
+      - name: Checkout official OpenRung
+        env:
+          INPUT_REF: ${{ inputs.openrung_ref }}
+        run: |
+          set -eux
+          REF="${INPUT_REF:-main}"
+          git init upstream
+          git -C upstream remote add origin https://github.com/openrung/openrung.git
+          git -C upstream fetch --depth 1 origin "$REF"
+          git -C upstream checkout --detach FETCH_HEAD
+          echo "OPENRUNG_COMMIT=$(git -C upstream rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Build ARM client
+        working-directory: upstream
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+        run: |
+          set -eux
+          go version
+          go build -trimpath -tags 'with_utls,with_external_windivert' -ldflags='-s -w' -o "../openrung-client-${{ matrix.name }}" ./cmd/client
+          file "../openrung-client-${{ matrix.name }}"
+          test -s "../openrung-client-${{ matrix.name }}"
+
+      - name: Assemble and verify ARM IPK packages
+        env:
+          PACKAGE_ARCH: ${{ matrix.package_arch }}
+          BUILD_NAME: ${{ matrix.name }}
+        run: |
+          set -eux
+          VERSION="0.1.0+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
+          CLIENT="openrung-client-${BUILD_NAME}"
+          mkdir -p out work/client/usr/libexec work/client/usr/bin work/client/etc/config work/client/etc/init.d work/client/usr/share/openrung work/client/CONTROL work/luci/usr/lib/lua/luci/controller work/luci/usr/lib/lua/luci/model/cbi/openrung work/luci/usr/share/licenses/luci-app-openrung work/luci/CONTROL
+
+          install -m 0755 "$CLIENT" work/client/usr/libexec/openrung-client.bin
+          install -m 0755 package/openrung-client/openrung-client-wrapper work/client/usr/bin/openrung-client
+          install -m 0644 package/openrung-client/openrung.config work/client/etc/config/openrung
+          printf '/etc/config/openrung\n' > work/client/CONTROL/conffiles
+          install -m 0755 package/openrung-client/openrung.init work/client/etc/init.d/openrung
+          install -m 0755 package/openrung-client/openrung.postinst work/client/CONTROL/postinst
+          install -m 0644 upstream/LICENSE work/client/usr/share/openrung/LICENSE
+          install -m 0644 COPYRIGHT.md work/client/usr/share/openrung/COPYRIGHT.md
+          test -s upstream/THIRD_PARTY_NOTICES.md
+          cp upstream/THIRD_PARTY_NOTICES.md work/client/usr/share/openrung/THIRD_PARTY_NOTICES.md
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("work/client/usr/share/openrung/THIRD_PARTY_NOTICES.md")
+          s = p.read_text(encoding="utf-8")
+          s = re.sub(r"<add contact /\\s*repo issues URL>", "https://github.com/mengxianbo/openwrt-openrung/issues", s)
+          s = s.replace("<add public repo URL>", "https://github.com/openrung/openrung")
+          if "<add " in s:
+              raise SystemExit("Unresolved distributor placeholder in THIRD_PARTY_NOTICES.md")
+          p.write_text(s, encoding="utf-8")
+          PY
+          install -m 0644 DISTRIBUTION-NOTICE-ADDENDUM.md work/client/usr/share/openrung/DISTRIBUTION-NOTICE-ADDENDUM.md
+          install -m 0644 LICENSE work/luci/usr/share/licenses/luci-app-openrung/LICENSE
+          install -m 0644 package/luci-app-openrung/controller.lua work/luci/usr/lib/lua/luci/controller/openrung.lua
+          install -m 0644 package/luci-app-openrung/openrung.lua work/luci/usr/lib/lua/luci/model/cbi/openrung/main.lua
+
+          cat > work/client/CONTROL/control <<EOF
+          Package: openrung-client
+          Version: $VERSION
+          Architecture: $PACKAGE_ARCH
+          Maintainer: OpenWrt OpenRung Community
+          License: GPL-3.0-or-later
+          Description: OpenRung CLI client for OpenWrt $BUILD_NAME
+          EOF
+          cat > work/luci/CONTROL/control <<EOF
+          Package: luci-app-openrung
+          Version: $VERSION
+          Architecture: all
+          Maintainer: OpenWrt OpenRung Community
+          Depends: luci-base, openrung-client
+          License: GPL-3.0-or-later
+          Description: Chinese LuCI management page for OpenRung
+          EOF
+
+          cat > build_ipk.py <<'PY'
+          import sys, tarfile, tempfile
+          from pathlib import Path
+          def add_tree(src, archive, exclude_control=False):
+              src = Path(src)
+              with tarfile.open(archive, "w:gz", format=tarfile.GNU_FORMAT) as tar:
+                  for p in sorted(src.rglob("*")):
+                      rel = p.relative_to(src)
+                      if exclude_control and rel.parts and rel.parts[0] == "CONTROL":
+                          continue
+                      tar.add(p, arcname="./" + str(rel), recursive=False)
+          def build(src, out):
+              with tempfile.TemporaryDirectory() as td:
+                  t = Path(td)
+                  add_tree(Path(src)/"CONTROL", t/"control.tar.gz")
+                  add_tree(src, t/"data.tar.gz", True)
+                  (t/"debian-binary").write_text("2.0\n", encoding="ascii")
+                  with tarfile.open(out, "w:gz", format=tarfile.GNU_FORMAT) as tar:
+                      for name in ("debian-binary", "data.tar.gz", "control.tar.gz"):
+                          tar.add(t/name, arcname="./"+name)
+          build(sys.argv[1], sys.argv[2])
+          PY
+
+          python3 build_ipk.py work/client "out/openrung-client_${VERSION}_${PACKAGE_ARCH}.ipk"
+          python3 build_ipk.py work/luci "out/luci-app-openrung_${VERSION}_all.ipk"
+          cp "out/openrung-client_${VERSION}_${PACKAGE_ARCH}.ipk" "out/openrung-client_${PACKAGE_ARCH}.ipk"
+          cp "out/luci-app-openrung_${VERSION}_all.ipk" "out/luci-app-openrung_all.ipk"
+
+          for pkg in out/*.ipk; do
+            gzip -t "$pkg"
+            tar -tzf "$pkg" >/dev/null
+            mkdir -p verify
+            tar -xzf "$pkg" -C verify
+            test "$(cat verify/debian-binary)" = "2.0"
+            gzip -t verify/control.tar.gz
+            gzip -t verify/data.tar.gz
+            tar -tzf verify/control.tar.gz >/dev/null
+            tar -tzf verify/data.tar.gz >/dev/null
+            rm -rf verify
+          done
+          sh -n package/openrung-client/openrung-client-wrapper
+          sh -n package/openrung-client/openrung.init
+          sh -n package/openrung-client/openrung.postinst
+          sha256sum out/*.ipk > out/SHA256SUMS
+          cat out/SHA256SUMS
+          ls -lh out/
+
+      - name: Upload ARM packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: openrung-${{ matrix.name }}-ipk
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
