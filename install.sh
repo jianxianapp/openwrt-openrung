@@ -44,7 +44,16 @@ download() {
   die "所有下载工具均无法通过 HTTPS 下载：$url。请检查 TLS/CA 证书或网络。"
 }
 read_value() {
-  sed -n "s/^$1=//p" /etc/openwrt_release 2>/dev/null | head -n 1 | tr -d "'\""
+  # Parse exact keys with awk; avoid sed/shell quoting differences on vendor BusyBox.
+  awk -v key="$1" '
+    index($0, key "=") == 1 {
+      value = substr($0, length(key) + 2)
+      sub(/^[\\\"\\047]/, "", value)
+      sub(/[\\\"\\047]$/, "", value)
+      print value
+      exit
+    }
+  ' /etc/openwrt_release 2>/dev/null
 }
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
