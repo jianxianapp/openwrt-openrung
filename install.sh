@@ -17,16 +17,31 @@ die() { printf '%s\n' "[OpenRung] 错误：$*" >&2; exit 1; }
 download() {
   url="$1"
   output="$2"
-  if command -v uclient-fetch >/dev/null 2>&1; then
-    uclient-fetch -q -O "$output" "$url"
-  elif command -v curl >/dev/null 2>&1; then
-    curl -fL --retry 3 --connect-timeout 20 -o "$output" "$url"
-  elif command -v wget >/dev/null 2>&1; then
-    wget -q -O "$output" "$url"
-  else
-    die "缺少下载工具：请安装 uclient-fetch、curl 或 wget。"
+  rm -f "$output"
+
+  # 不以“命令存在”作为可用依据：部分 OpenWrt 的 uclient-fetch 没有 TLS。
+  if command -v curl >/dev/null 2>&1; then
+    if curl -fL --retry 2 --connect-timeout 15 -o "$output" "$url" >/dev/null 2>&1 && [ -s "$output" ]; then
+      return 0
+    fi
+    rm -f "$output"
   fi
-  [ -s "$output" ] || die "下载结果为空：$url"
+
+  if command -v wget >/dev/null 2>&1; then
+    if wget -q -O "$output" "$url" >/dev/null 2>&1 && [ -s "$output" ]; then
+      return 0
+    fi
+    rm -f "$output"
+  fi
+
+  if command -v uclient-fetch >/dev/null 2>&1; then
+    if uclient-fetch -q -O "$output" "$url" >/dev/null 2>&1 && [ -s "$output" ]; then
+      return 0
+    fi
+    rm -f "$output"
+  fi
+
+  die "所有下载工具均无法通过 HTTPS 下载：$url。请检查 TLS/CA 证书或网络。"
 }
 read_value() {
   sed -n "s/^$1=//p" /etc/openwrt_release 2>/dev/null | head -n 1 | tr -d "'\""
