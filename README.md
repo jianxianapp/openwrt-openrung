@@ -78,11 +78,114 @@ logread -e openrung | tail -50
 - 节点筛选支持国家代码、Relay ID、Relay Label；全部留空时由官方引擎自动选择。
 - 进程运行或本地端口监听只证明本地服务已启动，不能单独证明远端节点已连接；还需进行实际网络访问测试。
 
-## 统一卸载（APK / IPK 自动识别）
+## 一键卸载（APK / IPK 自动识别）
 
-详细说明提供一条统一卸载脚本，自动识别 `apk` / `opkg`，先备份配置、停止并禁用服务，再卸载 `luci-app-openrung` 与 `openrung-client`，最后检查残留。默认保留 `/etc/config/openrung`，不会误删用户配置；彻底清理配置和备份需要另行确认执行。
+适用于本项目已安装的 x86_64、ARM64、ARMv7 版本。请以 root 用户通过 SSH 登录路由器，完整复制下面整段命令执行。脚本会自动识别 `apk` 或 `opkg`，先备份配置，再停止服务、取消开机启动，卸载 LuCI 和核心包，并检查残留。默认保留配置和备份。
 
-请按[《七固件安装使用说明》第 9 节](./七固件安装使用说明.md#9-统一停止禁用与卸载apk--ipk-自动识别)复制完整命令。该章节同时包含卸载结果检查、可选彻底清理和 APK/IPK 手动卸载方式。
+```sh
+cat > /tmp/openrung-uninstall.sh <<'OPENRUNG_UNINSTALL'
+#!/bin/sh
+set -u
+
+say() { printf '%s\\n' "[OpenRung 卸载] $*"; }
+fail() { say "错误：$*"; exit 1; }
+
+[ "$(id -u)" = "0" ] || fail "请使用 root 用户执行。"
+
+# 先备份配置；默认不删除 /etc/config/openrung。
+BACKUP="/root/openrung.config.backup.$(date +%Y%m%d-%H%M%S 2>/dev/null || echo manual)"
+if [ -f /etc/config/openrung ]; then
+  cp -p /etc/config/openrung "$BACKUP" || fail "配置备份失败，已停止卸载。"
+  say "配置已备份到：$BACKUP"
+else
+  say "未发现 /etc/config/openrung，跳过配置备份。"
+fi
+
+# 停止服务并取消开机启动。
+if [ -x /etc/init.d/openrung ]; then
+  /etc/init.d/openrung stop || say "服务停止命令返回非零，继续检查卸载。"
+  /etc/init.d/openrung disable || say "取消开机启动返回非零，继续检查卸载。"
+else
+  say "未发现 /etc/init.d/openrung。"
+fi
+
+# 自动识别包管理器。
+if command -v apk >/dev/null 2>&1; then
+  PM="apk"
+elif command -v opkg >/dev/null 2>&1; then
+  PM="opkg"
+else
+  fail "未检测到 apk 或 opkg，无法安全判断软件包状态。"
+fi
+say "检测到包管理器：$PM"
+
+remove_pkg() {
+  pkg="$1"
+  if [ "$PM" = "apk" ]; then
+    if apk info -e "$pkg" >/dev/null 2>&1; then
+      say "正在卸载：$pkg"
+      apk del "$pkg" || fail "卸载 $pkg 失败；请检查包管理器错误。"
+    else
+      say "未安装，跳过：$pkg"
+    fi
+  else
+    if opkg list-installed 2>/dev/null | awk -v p="$pkg" '$1 == p { found=1 } END { exit !found }'; then
+      say "正在卸载：$pkg"
+      opkg remove "$pkg" || fail "卸载 $pkg 失败；请检查包管理器错误。"
+    else
+      say "未安装，跳过：$pkg"
+    fi
+  fi
+}
+
+# 先卸载 LuCI，再卸载客户端核心。
+remove_pkg "luci-app-openrung"
+remove_pkg "openrung-client"
+
+# 清理本项目安装器临时文件，不碰用户配置及其他软件。
+rm -rf /tmp/openrung-install /tmp/openrung-pkgs
+rm -f /tmp/openrung-install.sh /tmp/openrung-uninstall.sh
+
+say "卸载命令执行完毕，正在检查残留状态。"
+if [ "$PM" = "apk" ]; then
+  apk info 2>/dev/null | grep -i openrung || true
+else
+  opkg list-installed 2>/dev/null | grep -i openrung || true
+fi
+[ ! -x /etc/init.d/openrung ] || say "提示：服务脚本仍存在，请检查是否有其他软件包提供该文件。"
+[ ! -f /etc/config/openrung ] || say "配置文件仍保留：/etc/config/openrung（默认保护行为）。"
+say "完成。若要彻底删除配置，请先确认已保存所需设置，再单独执行下方可选清理命令。"
+OPENRUNG_UNINSTALL
+
+chmod 755 /tmp/openrung-uninstall.sh
+sh /tmp/openrung-uninstall.sh
+```
+
+**卸载后检查：**
+
+```sh
+echo "===== OpenRung 软件包 ====="
+if command -v apk >/dev/null 2>&1; then
+  apk info 2>/dev/null | grep -i openrung || echo "未发现 OpenRung APK 包"
+elif command -v opkg >/dev/null 2>&1; then
+  opkg list-installed 2>/dev/null | grep -i openrung || echo "未发现 OpenRung IPK 包"
+fi
+echo "===== 服务脚本 ====="
+[ -e /etc/init.d/openrung ] && ls -l /etc/init.d/openrung || echo "服务脚本不存在"
+echo "===== 配置文件 ====="
+[ -e /etc/config/openrung ] && ls -l /etc/config/openrung || echo "配置文件不存在"
+echo "===== 进程 ====="
+pgrep -af openrung 2>/dev/null || echo "未发现 OpenRung 进程"
+```
+
+**可选：彻底删除配置和备份（不可恢复）**。只有确定不再需要旧配置时才执行：
+
+```sh
+rm -f /etc/config/openrung
+rm -f /root/openrung.config.backup*
+```
+
+默认卸载不会执行以上清理，也不会删除其他软件或系统依赖。若只想手动卸载，APK 使用 `apk del luci-app-openrung openrung-client`；IPK 使用 `opkg remove luci-app-openrung openrung-client`。详细说明见[《七固件安装使用说明》第 9 节](./七固件安装使用说明.md#9-统一停止禁用与卸载apk--ipk-自动识别)。
 
 ## 项目实现与安全说明
 
