@@ -18,18 +18,7 @@ lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
 [ "$(id -u)" = "0" ] || die "请使用 root 用户执行。"
 [ -r /etc/openwrt_release ] || die "找不到 /etc/openwrt_release；本安装器仅适用于 OpenWrt 系列固件。"
-[ "$(uname -m)" = "x86_64" ] || die "当前 CPU 架构不是 x86_64，本正式版不包含该架构。"
-
-for cmd in wget sha256sum uci sed awk grep; do
-  command -v "$cmd" >/dev/null 2>&1 || die "缺少命令：$cmd"
-done
-
-ID="$(read_value DISTRIB_ID)"
-DESC="$(read_value DISTRIB_DESCRIPTION)"
-RELEASE="$(read_value DISTRIB_RELEASE)"
-ARCH="$(read_value DISTRIB_ARCH)"
-OS_TEXT="$(lower "$ID $DESC $RELEASE")"
-
+CPU_ARCH="$(uname -m)"
 if command -v apk >/dev/null 2>&1; then
   PM="apk"
 elif command -v opkg >/dev/null 2>&1; then
@@ -38,68 +27,92 @@ else
   die "未检测到 apk 或 opkg 包管理器。"
 fi
 
-# 可选手动指定：OPENRUNG_FIRMWARE=openwrt-25.12.6|openwrt-24.10.8|
-# immortalwrt-25.12.2|lede|istoreos|kwrt|x-wrt
-FW="${OPENRUNG_FIRMWARE:-}"
-if [ -z "$FW" ]; then
-  case "$OS_TEXT" in
-    *istoreos*) FW="istoreos" ;;
-    *immortalwrt*) FW="immortalwrt-25.12.2" ;;
-    *x-wrt*|*xwrt*) FW="x-wrt" ;;
-    *kwrt*) FW="kwrt" ;;
-    *lede*) FW="lede" ;;
-    *openwrt*)
-      case "$RELEASE" in
-        25.12.6*) FW="openwrt-25.12.6" ;;
-        24.10.8*) FW="openwrt-24.10.8" ;;
-        *) die "OpenWrt 版本 $RELEASE 不在本正式版已验证列表中。请核对固件版本，不要强装其他版本的软件包。" ;;
-      esac
-      ;;
-    *) die "无法自动识别固件。识别信息：ID=$ID；描述=$DESC；版本=$RELEASE。请核对后按文档使用 OPENRUNG_FIRMWARE 手动指定固件类型。" ;;
-  esac
-fi
-
-case "$FW" in
-  openwrt-25.12.6)
-    CLIENT="openrung-client-openwrt-25.12.6.apk"
-    LUCI="luci-app-openrung-openwrt-25.12.6.apk"
-    EXPECT_PM="apk"
-    ;;
-  openwrt-24.10.8)
-    CLIENT="openrung-client-openwrt-24.10.8.ipk"
-    LUCI="luci-app-openrung-openwrt-24.10.8.ipk"
+# ARM 包目前仅发布 IPK：必须同时匹配 CPU 类型和 opkg 软件包架构。
+case "$CPU_ARCH" in
+  aarch64|arm64)
+    [ "$PM" = "opkg" ] || die "检测到 ARM64，但当前包管理器为 $PM；本次 ARM64 正式包为 IPK。"
+    OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
+    printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])aarch64_generic([[:space:]]|$)' ||
+      die "CPU 为 ARM64，但 opkg 未声明 aarch64_generic；拒绝安装不匹配的软件包。"
+    FW="arm64"
+    CLIENT="openrung-client-arm64.ipk"
+    LUCI="luci-app-openrung-arm64.ipk"
+    CHECKSUMS="ARM-SHA256SUMS"
     EXPECT_PM="opkg"
+    ARCH="aarch64_generic"
     ;;
-  immortalwrt-25.12.2)
-    CLIENT="openrung-client-immortalwrt-25.12.2.apk"
-    LUCI="luci-app-openrung-immortalwrt-25.12.2.apk"
-    EXPECT_PM="apk"
-    ;;
-  lede)
-    CLIENT="openrung-client-lede.ipk"
-    LUCI="luci-app-openrung-lede.ipk"
+  armv7l|armv7|arm)
+    [ "$PM" = "opkg" ] || die "检测到 ARMv7，但当前包管理器为 $PM；本次 ARMv7 正式包为 IPK。"
+    OPKG_ARCHES="$(opkg print-architecture 2>/dev/null || true)"
+    printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a7([[:space:]]|$)' ||
+      die "CPU 为 ARM32，但 opkg 未声明 arm_cortex-a7；本包仅适用于 ARMv7 Cortex-A7 ABI。"
+    FW="armv7"
+    CLIENT="openrung-client-armv7.ipk"
+    LUCI="luci-app-openrung-armv7.ipk"
+    CHECKSUMS="ARM-SHA256SUMS"
     EXPECT_PM="opkg"
+    ARCH="arm_cortex-a7"
     ;;
-  istoreos)
-    CLIENT="openrung-client-istoreos.apk"
-    LUCI="luci-app-openrung-istoreos.apk"
-    EXPECT_PM="apk"
+  x86_64|amd64)
+    [ -r /etc/openwrt_release ] || die "找不到 /etc/openwrt_release；本安装器仅适用于 OpenWrt 系列固件。"
     ;;
-  kwrt)
-    CLIENT="openrung-client-kwrt.apk"
-    LUCI="luci-app-openrung-kwrt.apk"
-    EXPECT_PM="apk"
+  *)
+    die "暂不支持 CPU 架构：$CPU_ARCH。当前正式版仅包含 x86_64、ARM64(aarch64_generic) 和 ARMv7(arm_cortex-a7)。"
     ;;
-  x-wrt)
-    CLIENT="openrung-client-x-wrt.apk"
-    LUCI="luci-app-openrung-x-wrt.apk"
-    EXPECT_PM="apk"
-    ;;
-  *) die "不支持的 OPENRUNG_FIRMWARE=$FW。请使用安装说明中列出的七种名称。" ;;
 esac
 
-[ "$PM" = "$EXPECT_PM" ] || die "固件 $FW 对应 $EXPECT_PM，但当前系统检测到 $PM。为避免包格式不兼容，已停止。"
-[ "$ARCH" = "x86_64" ] || die "DISTRIB_ARCH=$ARCH，不是 x86_64。为避免 ABI 不匹配，已停止。"
+for cmd in wget sha256sum uci sed awk grep; do
+  command -v "$cmd" >/dev/null 2>&1 || die "缺少命令：$cmd"
+done
+
+if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
+  ID="$(read_value DISTRIB_ID)"
+  DESC="$(read_value DISTRIB_DESCRIPTION)"
+  RELEASE="$(read_value DISTRIB_RELEASE)"
+  ARCH="$(read_value DISTRIB_ARCH)"
+  OS_TEXT="$(lower "$ID $DESC $RELEASE")"
+
+  FW="${OPENRUNG_FIRMWARE:-}"
+  if [ -z "$FW" ]; then
+    case "$OS_TEXT" in
+      *istoreos*) FW="istoreos" ;;
+      *immortalwrt*) FW="immortalwrt-25.12.2" ;;
+      *x-wrt*|*xwrt*) FW="x-wrt" ;;
+      *kwrt*) FW="kwrt" ;;
+      *lede*) FW="lede" ;;
+      *openwrt*)
+        case "$RELEASE" in
+          25.12.6*) FW="openwrt-25.12.6" ;;
+          24.10.8*) FW="openwrt-24.10.8" ;;
+          *) die "OpenWrt 版本 $RELEASE 不在本正式版已验证列表中。" ;;
+        esac
+        ;;
+      *) die "无法自动识别 x86_64 固件；请核对系统信息。" ;;
+    esac
+  fi
+
+  case "$FW" in
+    openwrt-25.12.6)
+      CLIENT="openrung-client-openwrt-25.12.6.apk"; LUCI="luci-app-openrung-openwrt-25.12.6.apk"; EXPECT_PM="apk" ;;
+    openwrt-24.10.8)
+      CLIENT="openrung-client-openwrt-24.10.8.ipk"; LUCI="luci-app-openrung-openwrt-24.10.8.ipk"; EXPECT_PM="opkg" ;;
+    immortalwrt-25.12.2)
+      CLIENT="openrung-client-immortalwrt-25.12.2.apk"; LUCI="luci-app-openrung-immortalwrt-25.12.2.apk"; EXPECT_PM="apk" ;;
+    lede)
+      CLIENT="openrung-client-lede.ipk"; LUCI="luci-app-openrung-lede.ipk"; EXPECT_PM="opkg" ;;
+    istoreos)
+      CLIENT="openrung-client-istoreos.apk"; LUCI="luci-app-openrung-istoreos.apk"; EXPECT_PM="apk" ;;
+    kwrt)
+      CLIENT="openrung-client-kwrt.apk"; LUCI="luci-app-openrung-kwrt.apk"; EXPECT_PM="apk" ;;
+    x-wrt)
+      CLIENT="openrung-client-x-wrt.apk"; LUCI="luci-app-openrung-x-wrt.apk"; EXPECT_PM="apk" ;;
+    *) die "不支持的 x86_64 固件标识：$FW。" ;;
+  esac
+  [ "$ARCH" = "x86_64" ] || die "DISTRIB_ARCH=$ARCH，不是 x86_64；为避免 ABI 不匹配已停止。"
+  CHECKSUMS="SHA256SUMS"
+fi
+
+[ "$PM" = "$EXPECT_PM" ] || die "当前包管理器 $PM 与所选包要求的 $EXPECT_PM 不一致。"
 
 say "正式版标签：$TAG"
 say "识别固件：$FW"
@@ -111,7 +124,7 @@ say "LuCI 包：$LUCI"
 
 mkdir -p "$WORK"
 cd "$WORK"
-rm -f "$CLIENT" "$LUCI" SHA256SUMS selected.sha256
+rm -f "$CLIENT" "$LUCI" SHA256SUMS ARM-SHA256SUMS selected.sha256
 
 fetch() {
   file="$1"
@@ -120,7 +133,7 @@ fetch() {
   [ -s "$file" ] || die "下载文件为空：$file"
 }
 
-fetch "SHA256SUMS"
+fetch "$CHECKSUMS"
 fetch "$CLIENT"
 fetch "$LUCI"
 
@@ -128,7 +141,7 @@ fetch "$LUCI"
 awk -v a="$CLIENT" -v b="$LUCI" '
   $2 == a || $2 == "*" a || $2 == b || $2 == "*" b { print; found[$2]=1 }
   END { if (!found[a] && !found["*" a]) exit 2; if (!found[b] && !found["*" b]) exit 2 }
-' SHA256SUMS > selected.sha256 || die "SHA256SUMS 中缺少当前固件对应的校验记录。"
+' "$CHECKSUMS" > selected.sha256 || die "SHA256SUMS 中缺少当前固件对应的校验记录。"
 
 say "校验安装包 SHA256"
 sha256sum -c selected.sha256 || die "SHA256 校验失败，已停止安装。"
