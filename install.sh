@@ -175,7 +175,12 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
         case "$RELEASE" in
           25.12.6*) FW="openwrt-25.12.6" ;;
           24.10.8*) FW="openwrt-24.10.8" ;;
-          *) die "OpenWrt 版本 $RELEASE 不在本正式版已验证列表中。" ;;
+          23.05*)
+            # Legacy OpenWrt 23.05 x86_64 uses opkg; select the
+            # generic x86_64 LEDE IPK pair shipped in this Release.
+            FW="lede"
+            ;;
+          *) die "OpenWrt 版本 $RELEASE 不在本正式版已构建兼容范围内。" ;;
         esac
         ;;
       *) die "无法自动识别 x86_64 固件；请核对系统信息。" ;;
