@@ -47,8 +47,8 @@ case "$CPU_ARCH" in
     printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a7([[:space:]]|$)' ||
       die "CPU 为 ARM32，但 opkg 未声明 arm_cortex-a7；本包仅适用于 ARMv7 Cortex-A7 ABI。"
     FW="armv7"
-    CLIENT="openrung-client-armv7.ipk"
-    LUCI="luci-app-openrung-armv7.ipk"
+    CLIENT="openrung-client-arm32.ipk"
+    LUCI="luci-app-openrung-arm32.ipk"
     CHECKSUMS="ARM-SHA256SUMS"
     EXPECT_PM="opkg"
     ARCH="arm_cortex-a7"
