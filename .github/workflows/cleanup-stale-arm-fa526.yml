@@ -28,10 +28,11 @@ jobs:
               repo: context.repo.repo,
               tag
             });
-            const assets = await github.paginate(
+            const listAssets = () => github.paginate(
               github.rest.repos.listReleaseAssets,
               { owner: context.repo.owner, repo: context.repo.repo, release_id: release.data.id, per_page: 100 }
             );
+            const assets = await listAssets();
             for (const asset of assets) {
               if (obsolete.has(asset.name)) {
                 core.info("Deleting obsolete asset: " + asset.name);
@@ -42,6 +43,6 @@ jobs:
                 });
               }
             }
-            const remaining = assets.filter(a => obsolete.has(a.name));
-            if (remaining.length) throw new Error("Some obsolete assets were not deleted");
-            core.info("Cleanup request completed.");
+            const remaining = (await listAssets()).filter(a => obsolete.has(a.name));
+            if (remaining.length) throw new Error("Some obsolete assets remain: " + remaining.map(a => a.name).join(", "));
+            core.info("Verified: no obsolete FA526 assets remain.");
