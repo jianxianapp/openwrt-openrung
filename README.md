@@ -8,9 +8,9 @@
 
 > **许可证：** 本项目自编写的代码采用 **GNU GPL-3.0-or-later** 发布。项目集成的 OpenRung 客户端及其第三方组件仍须遵守各自上游许可证与版权声明；请同时查看 [LICENSE](./LICENSE) 和 [OpenRung 上游许可证](https://github.com/openrung/openrung/blob/main/LICENSE)。
 
-## 当前唯一推荐正式版（保留原 x86_64 资产，增加 ARM64 / ARMv7）
+## 最新正式版与统一安装（保留 x86_64 资产，增加 ARM64 / ARMv7）
 
-**一键安装命令（SSH 以 root 执行）：**
+**一键安装命令（SSH 以 root 执行；始终查询并安装最新正式版）：**
 
 ```sh
 wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh
@@ -21,7 +21,7 @@ sh /tmp/openrung-install.sh
 逐固件下载命令、SHA256 校验、安装后初始化、状态检查、LuCI 使用、升级卸载及故障排查，见[《七固件安装使用说明》](./七固件安装使用说明.md)。
 
 
-> **普通用户请只使用这一版：** [OpenRung x86_64 七固件统一正式版 v1.0.0](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.0.0)。原有 x86_64 七固件包与新增 ARM64、ARMv7 IPK 集中在同一个 Release。Release 只存放二进制安装包、校验清单和构建元数据；详细中文说明与安装脚本源码只保存在仓库。
+> **普通用户请使用 GitHub 最新正式版：** [查看最新正式版 Release](https://github.com/mengxianbo/openwrt-openrung/releases/latest)。一键安装脚本自动查询最新已发布的正式版（不包含 Draft / Pre-release），再按设备架构和包管理器下载对应资产。Release 只存放二进制安装包、校验清单和构建元数据；详细中文说明与安装脚本源码只保存在仓库。
 
 | 固件 | 核心客户端 | LuCI 管理界面 |
 |---|---|---|
