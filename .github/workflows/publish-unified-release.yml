@@ -109,7 +109,7 @@ jobs:
           - OpenWrt 23.05.6（IPK）
           - OpenWrt 24.10.8（IPK）
           - OpenWrt 25.12.6（APK）
-- OpenWrt 25.12-SNAPSHOT（APK，滚动构建）
+          - OpenWrt 25.12-SNAPSHOT（APK，滚动构建）
           - ImmortalWrt 25.12.2（APK）
 
           一键安装器现固定从本版本下载，并依据固件信息、包管理器和 ABI 选择对应安装包。未知或不匹配的 ABI 会停止安装。
