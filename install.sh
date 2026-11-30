@@ -163,7 +163,7 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
   # Universal x86_64 detection: combine OpenWrt release variables, os-release,
   # package manager and ABI. Never select a package solely from CPU architecture.
   ARCH="$(read_value DISTRIB_ARCH)"
-  [ -n "$ARCH" ] || ARCH="$(opkg print-architecture 2>/dev/null | awk '$2 == 10 {print $2; exit}')"
+  [ -n "$ARCH" ] || ARCH="$(opkg print-architecture 2>/dev/null | awk '$1 == "arch" && $2 == "x86_64" {print $2; exit}')"
   [ "$ARCH" = "x86_64" ] || die "系统报告的包架构为 $ARCH，不是已构建的 x86_64 ABI。"
 
   OS_ID="$(lower "$(read_value DISTRIB_ID)")"
