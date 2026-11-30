@@ -48,8 +48,11 @@ read_value() {
   awk -v key="$1" '
     index($0, key "=") == 1 {
       value = substr($0, length(key) + 2)
-      sub(/^[\\\"\\047]/, "", value)
-      sub(/[\\\"\\047]$/, "", value)
+      first = substr(value, 1, 1)
+      if (first == "\"" || first == sprintf("%c", 39)) value = substr(value, 2)
+      n = length(value)
+      last = substr(value, n, 1)
+      if (last == "\"" || last == sprintf("%c", 39)) value = substr(value, 1, n - 1)
       print value
       exit
     }
