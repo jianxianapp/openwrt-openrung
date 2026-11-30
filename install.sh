@@ -202,8 +202,9 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
           apk:25.12.6*) FW="openwrt-25.12.6" ;;
           opkg:24.10.8*) FW="openwrt-24.10.8" ;;
           opkg:23.05.6*) FW="openwrt-23.05.6" ;;
-          apk:25.12-SNAPSHOT*|apk:SNAPSHOT*)
-            die "已正确识别为官方 OpenWrt $RELEASE（APK / x86_64），但当前 v1.1.0 正式版没有针对 SNAPSHOT 构建并验证的软件包。请等待加入 Snapshot 构建目标的新正式版；不会误选 LEDE IPK 或强装其他版本 APK。" ;;
+          apk:25.12-SNAPSHOT*) FW="openwrt-25.12-snapshot" ;;
+          apk:SNAPSHOT*)
+            die "已识别为 OpenWrt SNAPSHOT，但版本标识不完整；请确认 DISTRIB_RELEASE 后再安装。" ;;
           *)
             die "已识别为官方 OpenWrt，但版本 $RELEASE / 包管理器 $PM 不在当前正式版已构建兼容范围内。" ;;
         esac
@@ -238,6 +239,8 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
   [ -n "$FW" ] || die "无法从固件 ID、版本、系统描述和 /etc/os-release 安全识别此 x86_64 固件；不会猜测安装包。"
 
   case "$FW" in
+    openwrt-25.12-snapshot)
+      CLIENT="openrung-client-openwrt-25.12-SNAPSHOT.apk"; LUCI="luci-app-openrung-openwrt-25.12-SNAPSHOT.apk"; EXPECT_PM="apk" ;;
     openwrt-25.12.6)
       CLIENT="openrung-client-openwrt-25.12.6.apk"; LUCI="luci-app-openrung-openwrt-25.12.6.apk"; EXPECT_PM="apk" ;;
     openwrt-24.10.8)
@@ -264,7 +267,7 @@ fi
 
 [ "$PM" = "$EXPECT_PM" ] || die "当前包管理器 $PM 与所选包要求的 $EXPECT_PM 不一致。"
 
-# 固定使用用户指定的 v1.1.0 Release；不跟随 latest，也不回退到其他版本。
+# 固定使用 v1.1.0 正式版；不跟随 latest，也不回退到其他版本。
 say "正在验证指定正式版：$TAG"
 download "$API_URL" /tmp/openrung-release-info.json || die "无法获取指定 Release 信息；已停止安装。"
 # GitHub API 返回 JSON；提取三个固定顶层字段，避免依赖部分精简固件未预装的 jsonfilter。
