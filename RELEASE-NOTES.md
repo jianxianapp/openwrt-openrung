@@ -84,4 +84,4 @@ opkg remove openrung-client
 
 ## 六、旧版本与兼容性说明
 
-原有 x86_64 七固件正式版资产全部保留，旧 Release 数据也不删除。当前唯一推荐下载入口仍是本 Release。固件版本、CPU ABI、软件包架构或包管理器不匹配时不要强制安装。完整逐固件说明见附件 `INSTALL-GUIDE.md` 和仓库中的《七固件安装使用说明.md》。
+原有 x86_64 七固件正式版资产全部保留，旧 Release 数据也不删除。当前唯一推荐下载入口仍是本 Release；Release 页面仅保留可安装包、校验清单和构建元数据。固件版本、CPU ABI、软件包架构或包管理器不匹配时不要强制安装。完整逐固件说明、详细安装命令和卸载命令见仓库文件[《七固件安装使用说明》](https://github.com/mengxianbo/openwrt-openrung/blob/main/七固件安装使用说明.md)。安装脚本源码：[install.sh](https://github.com/mengxianbo/openwrt-openrung/blob/main/install.sh)。这些说明文件不作为 Release 附件发布。
