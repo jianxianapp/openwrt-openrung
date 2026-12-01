@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - ".github/workflows/x86_64-compatibility-matrix.yml"
+      - "COMPATIBILITY-MANIFEST.json"
+      - "install.sh"
 
 permissions:
   contents: read
@@ -21,10 +23,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - firmware: OpenWrt 25.12-SNAPSHOT
+            format: APK
+            client: openrung-client-openwrt-25.12-SNAPSHOT.apk
+            luci: luci-app-openrung-openwrt-25.12-SNAPSHOT.apk
           - firmware: OpenWrt 25.12.6
             format: APK
             client: openrung-client-openwrt-25.12.6.apk
             luci: luci-app-openrung-openwrt-25.12.6.apk
+          - firmware: OpenWrt 23.05.6
+            format: IPK
+            client: openrung-client-openwrt-23.05.6.ipk
+            luci: luci-app-openrung-openwrt-23.05.6.ipk
           - firmware: OpenWrt 24.10.8
             format: IPK
             client: openrung-client-openwrt-24.10.8.ipk
@@ -51,7 +61,7 @@ jobs:
             luci: luci-app-openrung-x-wrt.apk
 
     env:
-      RELEASE_TAG: openrung-x86_64-universal-v1.0.0
+      RELEASE_TAG: openrung-x86_64-universal-v1.1.0
       RELEASE_BASE: https://github.com/${{ github.repository }}/releases/download/openrung-x86_64-universal-v1.0.0
 
     steps:
