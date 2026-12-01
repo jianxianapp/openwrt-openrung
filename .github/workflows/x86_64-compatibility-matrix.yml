@@ -65,7 +65,7 @@ jobs:
       RELEASE_BASE: https://github.com/${{ github.repository }}/releases/download/openrung-x86_64-universal-v1.1.0
 
     steps:
-      - name: Download release checksum manifest and selected packages
+      - name: Download release assets and verify GitHub API SHA256 digests
         shell: bash
         run: |
           set -euo pipefail
