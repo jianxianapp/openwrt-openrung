@@ -1,11 +1,11 @@
 #!/bin/sh
-# OpenRung 七固件统一正式版安装器
+# OpenRung x86_64 / ARM64 / ARMv7 多架构统一正式版安装器
 # 仅安装本 Release 已构建的 x86_64、ARM64 和 ARMv7 目标；不跨 ABI 猜测安装。
 set -eu
 
 REPO="mengxianbo/openwrt-openrung"
-TAG="openrung-x86_64-universal-v1.1.0"
-API_URL="https://api.github.com/repos/${REPO}/releases/tags/${TAG}"
+TAG=""
+API_URL="https://api.github.com/repos/${REPO}/releases/latest"
 BASE=""
 WORK="/tmp/openrung-install"
 PORT="44025"
@@ -109,7 +109,7 @@ case "$CPU_ARCH" in
     LUCI="luci-app-openrung-$SUFFIX.ipk"
     fi
     ;;
-  armv7l|armv6l|armv5l|armv7|arm)
+  armv7l|armv7)
     if [ "$PM" = "apk" ]; then
       ARCH="$(apk --print-arch 2>/dev/null || true)"
       FW="arm32-apk"
@@ -147,14 +147,6 @@ case "$CPU_ARCH" in
       ARCH="arm_cortex-a5_neon-vfpv4"; SUFFIX="arm-cortex-a5-neon"
     elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a5([[:space:]]|$)'; then
       ARCH="arm_cortex-a5"; SUFFIX="arm-cortex-a5"
-    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_arm1176jzf-s_vfp([[:space:]]|$)'; then
-      ARCH="arm_arm1176jzf-s_vfp"; SUFFIX="arm-arm1176"
-    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_mpcore_vfp([[:space:]]|$)'; then
-      ARCH="arm_mpcore_vfp"; SUFFIX="arm-mpcore"
-    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_arm926ej-s([[:space:]]|$)'; then
-      ARCH="arm_arm926ej-s"; SUFFIX="arm-arm926"
-    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_xscale([[:space:]]|$)'; then
-      ARCH="arm_xscale"; SUFFIX="arm-xscale"
     else
       die "opkg 未声明本项目已构建的 ARM32 软件包架构；拒绝安装。"
     fi
@@ -167,7 +159,33 @@ case "$CPU_ARCH" in
     [ -r /etc/openwrt_release ] || die "找不到 /etc/openwrt_release；本安装器仅适用于 OpenWrt 系列固件。"
     ;;
   *)
-    die "暂不支持 CPU 架构：$CPU_ARCH。当前正式版包含 x86_64，以及本项目已构建的 ARM64/ARM32 小端 ABI。"
+    die "暂不支持 CPU 架构：$CPU_ARCH。当前正式版包含 x86_64、ARM64 和 ARMv7 小端 ABI。"
+    ;;
+esac
+
+# ARM 包按实际 package ABI 选择；同时识别固件发行版用于日志和审计，
+# 不把 CPU 架构相同误当成所有固件版本都兼容。
+case "$CPU_ARCH" in
+  aarch64|arm64|armv7l|armv7)
+    ARM_OS_ID="$(lower "$ID")"
+    ARM_OS_DESC="$(lower "$DESC")"
+    ARM_OS_RELEASE="$(lower "$RELEASE")"
+    if [ -r /etc/os-release ]; then
+      [ -n "$ARM_OS_ID" ] || ARM_OS_ID="$(lower "$(sed -n 's/^ID=//p' /etc/os-release | head -n 1 | tr -d '\\"')")"
+      [ -n "$ARM_OS_DESC" ] || ARM_OS_DESC="$(lower "$(sed -n 's/^PRETTY_NAME=//p' /etc/os-release | head -n 1 | tr -d '\\"')")"
+      [ -n "$ARM_OS_RELEASE" ] || ARM_OS_RELEASE="$(lower "$(sed -n 's/^VERSION_ID=//p' /etc/os-release | head -n 1 | tr -d '\\"')")"
+    fi
+    ARM_FW_TEXT="$ARM_OS_ID $ARM_OS_DESC"
+    case "$ARM_FW_TEXT" in
+      *istoreos*|*i-store-os*) ARM_FW_NAME="iStoreOS" ;;
+      *immortalwrt*) ARM_FW_NAME="ImmortalWrt" ;;
+      *lede*) ARM_FW_NAME="LEDE" ;;
+      *kwrt*|*koolshare*) ARM_FW_NAME="KWRT" ;;
+      *x-wrt*|*xwrt*) ARM_FW_NAME="X-WRT" ;;
+      *openwrt*) ARM_FW_NAME="OpenWrt" ;;
+      *) ARM_FW_NAME="OpenWrt-compatible derivative (unclassified)" ;;
+    esac
+    say "ARM 固件识别：$ARM_FW_NAME；ID=${ARM_OS_ID:-未知}；版本=${ARM_OS_RELEASE:-未知}；ABI=$ARCH；包管理器=$PM"
     ;;
 esac
 
@@ -291,19 +309,21 @@ fi
 
 [ "$PM" = "$EXPECT_PM" ] || die "当前包管理器 $PM 与所选包要求的 $EXPECT_PM 不一致。"
 
-# 固定使用 v1.1.0 正式版；不跟随 latest，也不回退到其他版本。
-say "正在验证指定正式版：$TAG"
-download "$API_URL" /tmp/openrung-release-info.json || die "无法获取指定 Release 信息；已停止安装。"
-# GitHub API 返回 JSON；提取三个固定顶层字段，避免依赖部分精简固件未预装的 jsonfilter。
+# 自动获取 GitHub 最新稳定正式版，并再次验证 Release 元数据。
+say "正在获取 GitHub 最新正式版"
+download "$API_URL" /tmp/openrung-release-info.json || die "无法获取最新正式版信息；已停止安装。"
+# 解析顶层字段，不依赖精简固件未必预装的 jsonfilter。
 RELEASE_TAG="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
 PRERELEASE="$(sed -n 's/.*"prerelease"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
 DRAFT="$(sed -n 's/.*"draft"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
-[ "$RELEASE_TAG" = "$TAG" ] || die "GitHub 返回的 Release 标签与指定版本不一致；已停止。"
-[ "$PRERELEASE" = "false" ] || die "指定版本属于预发布版或无法确认状态；已停止。"
-[ "$DRAFT" = "false" ] || die "指定版本属于草稿或无法确认状态；已停止。"
+[ -n "$RELEASE_TAG" ] || die "GitHub 最新正式版响应缺少 tag_name；已停止安装。"
+case "$RELEASE_TAG" in */*|*..*) die "GitHub 返回了不安全的 Release 标签：$RELEASE_TAG" ;; esac
+[ "$PRERELEASE" = "false" ] || die "最新 Release 是预发布版或无法确认状态；已停止安装。"
+[ "$DRAFT" = "false" ] || die "最新 Release 是草稿或无法确认状态；已停止安装。"
+TAG="$RELEASE_TAG"
 rm -f /tmp/openrung-release-info.json
 BASE="https://github.com/${REPO}/releases/download/${TAG}"
-say "固定正式版标签：$TAG"
+say "已选择最新稳定正式版：$TAG"
 say "识别固件：$FW"
 say "系统版本：$RELEASE"
 say "系统架构：$ARCH"

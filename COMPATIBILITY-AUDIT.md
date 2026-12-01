@@ -19,9 +19,9 @@
 |---|---|---|---|
 | x86_64 | x86_64 | OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT；ImmortalWrt 25.12.2；SDK target x86/64 | opkg/IPK 或 apk/APK，按固件版本对应 |
 | ARM64 IPK | aarch64_generic、aarch64_armv8-a、aarch64_cortex-a53/a72/a76 | ARM ABI 独立构建 | opkg/IPK |
-| ARM32 IPK | arm_cortex-a5/a7/a8/a9/a15 系列，以及对应列出的 VFP/NEON ABI | ARMv5 / ARMv6 / ARMv7 Go 指令集基线构建 | opkg/IPK |
+| ARMv7 IPK | arm_cortex-a5/a7/a8/a9/a15 系列，以及对应列出的 VFP/NEON ABI | ARMv7 Go 指令集基线构建 | opkg/IPK |
 | ARM64 APK | aarch64_generic | OpenWrt 25.12.6 SDK armsr/armv8 | apk/APK |
-| ARM32 APK | arm_cortex-a15_neon-vfpv4 | OpenWrt 25.12.6 SDK armsr/armv7 | apk/APK |
+| ARMv7 APK | arm_cortex-a15_neon-vfpv4 | OpenWrt 25.12.6 SDK armsr/armv7 | apk/APK |
 
 完整 ABI、包名和校验文件映射见 [COMPATIBILITY-MANIFEST.json](./COMPATIBILITY-MANIFEST.json)。
 
@@ -51,7 +51,7 @@ LEDE、iStoreOS、KWRT、X-WRT 已作为历史 x86_64 Release 资产纳入机器
 - `aarch64_cortex-a72`
 - `aarch64_cortex-a76`
 
-### ARM32 IPK
+### ARMv7 IPK
 
 - `arm_cortex-a5`
 - `arm_cortex-a5_neon-vfpv4`
@@ -63,15 +63,11 @@ LEDE、iStoreOS、KWRT、X-WRT 已作为历史 x86_64 Release 资产纳入机器
 - `arm_cortex-a9_vfpv3`
 - `arm_cortex-a9_vfpv3-d16`
 - `arm_cortex-a15_neon-vfpv4`
-- `arm_arm1176jzf-s_vfp`
-- `arm_mpcore_vfp`
-- `arm_arm926ej-s`
-- `arm_xscale`
 
 ### ARM APK
 
 - ARM64：OpenWrt 25.12.6，SDK target `armsr/armv8`，ABI `aarch64_generic`。
-- ARM32：OpenWrt 25.12.6，SDK target `armsr/armv7`，ABI `arm_cortex-a15_neon-vfpv4`。
+- ARMv7：OpenWrt 25.12.6，SDK target `armsr/armv7`，ABI `arm_cortex-a15_neon-vfpv4`。
 
 注意：ARM APK 只覆盖以上两个明确 ABI；其他 ARM ABI 请使用有对应资产的 IPK 构建，不能将 IPK 与 APK 混用。
 
@@ -125,17 +121,17 @@ opkg print-architecture 2>/dev/null || true
 
 ## 7. Release 资产自动核验
 
-`.github/workflows/x86_64-compatibility-matrix.yml` 已统一针对 `openrung-x86_64-universal-v1.1.0` 检查 x86_64 固件包，覆盖 OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT、ImmortalWrt 25.12.2，以及 LEDE、iStoreOS、KWRT、X-WRT 历史资产。检查包括资产下载、GitHub Release API 中每个资产的 SHA256 digest、APK/IPK 容器格式及 IPK Architecture 元数据。这样不会依赖并不覆盖所有旧版资产的单一 SHA256SUMS 文件。
+`.github/workflows/x86_64-compatibility-matrix.yml` 已统一通过 GitHub `/releases/latest` 解析当前最新稳定正式版，再检查 x86_64 固件包，覆盖 OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT、ImmortalWrt 25.12.2，以及 LEDE、iStoreOS、KWRT、X-WRT 历史资产。检查包括资产下载、GitHub Release API 中每个资产的 SHA256 digest、APK/IPK 容器格式及 IPK Architecture 元数据。这样不会依赖并不覆盖所有旧版资产的单一 SHA256SUMS 文件。
 
 ## 8. 当前正式版说明
 
-当前 v1.1.0 的安装器和 Release 资产仍按其现有固件识别分支及 ABI 映射工作。本兼容清单用于汇总构建目标和安装包范围，不把 v1.1.0 描述为逐设备型号验证版，也不声称所有列出的设备均已实机测试。
+安装器从 GitHub `/releases/latest` 获取最新稳定正式版，不再固定 v1.1.0 标签；实际可安装范围仍以最新 Release 中存在的客户端包、LuCI 包、ABI 和 SHA256 校验记录为准。本兼容清单用于汇总构建目标和安装包范围，不把 v1.1.0 描述为逐设备型号验证版，也不声称所有列出的设备均已实机测试。
 
 一键安装入口：
 
 ```sh
 rm -f /tmp/openrung-install.sh
-wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/install.sh
+wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/latest/download/install.sh
 chmod 755 /tmp/openrung-install.sh
 sh /tmp/openrung-install.sh
 ```

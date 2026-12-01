@@ -6,7 +6,7 @@
 
 面向 OpenWrt 系列固件的 OpenRung CLI + 中文 LuCI 管理包。项目提供 x86_64 七固件安装包，以及 ARM64、ARMv7 对应架构的软件包和自动识别安装逻辑。
 
-> **当前正式版：** [OpenRung 七固件统一正式版 v1.1.0（x86_64 + ARM64 + ARMv7）](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.1.0)。旧版 v1.0.0 保留用于回滚，不再作为当前推荐安装版本。
+> **当前正式版：** [OpenRung 多架构统一正式版（x86_64 + ARM64 + ARMv7）](https://github.com/mengxianbo/openwrt-openrung/releases/latest)。请以 GitHub Releases 的 latest 指向为准；历史版本保留用于回滚。
 
 > **许可证：** 本项目自编写的代码采用 **GNU GPL-3.0-or-later**。集成的 OpenRung 客户端及第三方组件仍遵守各自上游许可证与版权声明，详见 [LICENSE](./LICENSE) 和 [OpenRung 上游许可证](https://github.com/openrung/openrung/blob/main/LICENSE)。
 
@@ -16,16 +16,18 @@
 
 ```sh
 rm -f /tmp/openrung-install.sh
-wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/install.sh
+wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/latest/download/install.sh
 chmod 755 /tmp/openrung-install.sh
 sh /tmp/openrung-install.sh
-```\n\n**安装器修复说明（v1.1.0）：** 已修复部分设备 BusyBox `tr` 字符类转换异常导致 `OpenWrt` 被误读为 `OwenWrt` 的问题。安装器统一改用 `awk tolower()` 处理小写转换；请始终从上述 Release 地址重新下载，不要重复使用设备上旧的 `/tmp/openrung-install.sh`。
+```
 
-**最终统一安装命令：** 本命令固定下载 v1.1.0 正式版安装器；README、完整安装说明和 Release 页面统一使用这一入口。安装器再依据设备 CPU 架构、固件 ID/版本/系统描述、ABI 和实际包管理器选择匹配的软件包，并执行 SHA256 校验。校验失败或找不到匹配包时会停止，不会跳过校验强行安装。
+**安装器修复说明：** 已修复部分设备 BusyBox `tr` 字符类转换异常导致 `OpenWrt` 被误读为 `OwenWrt` 的问题，统一使用 `awk tolower()`。安装命令通过 `/releases/latest/download/install.sh` 获取最新稳定正式版，不再固定 v1.1.0；请每次重新下载，不要重复使用设备上的旧脚本。
+
+**统一安装入口：** 安装器自动获取 GitHub 最新稳定正式版，再依据设备 CPU 架构、固件 ID/版本/系统描述、ABI 和实际包管理器选择匹配的软件包，并执行 SHA256 校验。所选包或校验资产缺失、校验失败、ABI/包管理器不匹配时会停止，不会强行安装。
 
 **注意：** 通用识别不代表兼容所有 OpenWrt 衍生固件或所有 x86_64/ARM 设备。请以本页列出的构建目标和完整说明为准。
 
-## v1.1.0 x86_64 固件包
+## x86_64 固件包
 
 | 固件目标 | 核心客户端 | LuCI 管理界面 |
 |---|---|---|
@@ -46,10 +48,10 @@ sh /tmp/openrung-install.sh
 
 | 架构 | OpenWrt package arch | 包格式 | 说明 |
 |---|---|---|---|
-| ARM64 | `aarch64_generic` | IPK | ARM64 构建目标 |
-| ARMv7 | `arm_cortex-a7` | IPK | Cortex-A7，GOARM=7 |
+| ARM64 | `aarch64_generic`、`aarch64_armv8-a`、`aarch64_cortex-a53/a72/a76` | IPK；`aarch64_generic` 另有 APK | ARM64 / ARMv8 |
+| ARMv7 | `arm_cortex-a5/a7/a8/a9/a15` 及清单列出的 VFP/NEON ABI | IPK；`arm_cortex-a15_neon-vfpv4` 另有 APK | Go `GOARM=7` |
 
-ARM 包使用独立的 `ARM-SHA256SUMS`。安装器会检查 CPU 架构、包管理器和包架构；不匹配即停止。ARMv5/v6、其他未验证的 ARM32 ABI，以及未列出的 ARM64 package arch 不在当前支持范围内。
+ARM IPK 与 APK 分别使用 `ARM-SHA256SUMS`、`ARM-APK-SHA256SUMS`。安装器会检查 CPU 架构、包管理器和包 ABI；不匹配即停止。32 位 ARM 仅接受 `armv7l` / `armv7`，ARMv5/v6、未列出的 ARMv7 ABI，以及未列出的 ARM64 package arch 不在当前支持范围内。完整映射以 [兼容性清单](./COMPATIBILITY-MANIFEST.json) 为准。
 
 ## 安装后初始化与检查
 
@@ -212,7 +214,7 @@ rm -f /root/openrung.config.backup*
 
 ## 相关链接
 
-- [v1.1.0 正式版下载](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.1.0)
+- [v1.1.0 正式版下载](https://github.com/mengxianbo/openwrt-openrung/releases/latest)
 - [七固件完整安装与卸载说明](./七固件安装使用说明.md)
 - [GitHub Actions 构建记录](https://github.com/mengxianbo/openwrt-openrung/actions)
 - [问题反馈](https://github.com/mengxianbo/openwrt-openrung/issues)
@@ -226,3 +228,10 @@ rm -f /root/openrung.config.backup*
 [⭐ Star this project](https://github.com/mengxianbo/openwrt-openrung) · [View Repository](https://github.com/mengxianbo/openwrt-openrung)
 
 </div>
+
+
+## 正式版发布与验收
+
+正式版发布工作流为 `.github/workflows/publish-unified-release.yml`，只在 GitHub Actions 手动触发。它会检查同一 main 提交的 x86_64 SDK、ARM IPK、ARM APK 三组构建均成功，再组装资产、核对兼容清单、重新生成并验证三份 SHA256 清单，最后创建独立的 Draft Release。默认新标签为 `openrung-x86_64-universal-v1.2.0`，可在触发时指定其他未使用的版本标签。
+
+**该工作流只创建草稿，不会自动发布，也不会修改 v1.1.0。** 完成实际 OpenWrt/iStoreOS 设备的安装、升级、卸载验证并审核草稿资产后，再由维护者在 GitHub Releases 页面点击 Publish release。CI 构建通过不等于实体设备实测通过。

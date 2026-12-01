@@ -7,7 +7,20 @@ on:
         description: "Official OpenRung client git ref"
         required: false
         default: "main"
+      release_tag:
+        description: "Existing draft Release tag only; formal releases are never modified. Leave empty for build-only"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - "package/**"
+      - "DISTRIBUTION-NOTICE-ADDENDUM.md"
+      - "COPYRIGHT.md"
+      - "LICENSE"
+      - ".github/workflows/build-arm-apk.yml"
   push:
+    branches:
+      - main
     paths:
       - "package/**"
       - "DISTRIBUTION-NOTICE-ADDENDUM.md"
@@ -19,7 +32,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: openrung-unified-release
+  group: ${{ github.event_name == 'pull_request' && format('openrung-pr-{0}-{1}', github.workflow, github.event.pull_request.number) || 'openrung-unified-release' }}
   cancel-in-progress: false
 
 jobs:
@@ -123,6 +136,7 @@ jobs:
           test -s "dist/${{ matrix.client }}"
           test -s "dist/${{ matrix.luci }}"
           (cd dist && sha256sum "${{ matrix.client }}" "${{ matrix.luci }}" > ARM-APK-SHA256SUMS)
+          (cd dist && sha256sum -c ARM-APK-SHA256SUMS)
           ls -lh dist
 
       - uses: actions/upload-artifact@v4
@@ -133,9 +147,34 @@ jobs:
           retention-days: 30
 
   publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
     needs: build
     runs-on: ubuntu-24.04
     steps:
+      - name: Validate explicitly selected release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RELEASE_TAG="${{ inputs.release_tag }}"
+          export RELEASE_TAG
+          [ -n "$RELEASE_TAG" ] || { echo "release_tag is required for publishing" >&2; exit 1; }
+          curl --fail --location --retry 3 \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" -o release.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          release = json.loads(Path("release.json").read_text())
+          expected = __import__("os").environ["RELEASE_TAG"]
+          if release.get("tag_name") != expected or release.get("prerelease") or release.get("draft") is not True:
+              raise SystemExit("Target must be the explicitly selected draft release; formal releases and prereleases are blocked")
+          print("Uploading ARM APK assets to explicitly selected draft release:", release["tag_name"])
+          with open(__import__("os").environ["GITHUB_ENV"], "a") as env:
+              env.write("RELEASE_TAG=" + release["tag_name"] + "\n")
+          PY
+
       - uses: actions/download-artifact@v4
         with:
           pattern: openrung-*-apk
@@ -152,10 +191,10 @@ jobs:
           (cd out && sha256sum openrung-client-*.apk luci-app-openrung-*.apk > ARM-APK-SHA256SUMS)
           cat out/ARM-APK-SHA256SUMS
 
-      - name: Publish ARM APK assets to the existing formal release
+      - name: Publish ARM APK assets to the explicitly selected draft release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: openrung-x86_64-universal-v1.1.0
+          tag_name: ${{ inputs.release_tag }}
           files: |
             out/openrung-client-*.apk
             out/luci-app-openrung-*.apk

@@ -8,6 +8,10 @@ on:
         description: "OpenRung git ref (tag/branch/commit)"
         required: false
         default: "main"
+  pull_request:
+    paths:
+      - "package/**"
+      - ".github/workflows/build.yml"
   push:
     paths:
       - "package/**"
@@ -21,7 +25,7 @@ permissions:
 # Build artifacts are uploaded to Actions only; the protected formal Release is never overwritten.
 concurrency:
   # Serialize APK and IPK publication so both workflows safely update one Release.
-  group: openrung-unified-release
+  group: ${{ github.event_name == 'pull_request' && format('openrung-pr-{0}-{1}', github.workflow, github.event.pull_request.number) || 'openrung-unified-release' }}
   cancel-in-progress: false
 
 jobs:

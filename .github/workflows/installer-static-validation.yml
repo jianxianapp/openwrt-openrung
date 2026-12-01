@@ -1,0 +1,141 @@
+name: Installer Static Validation
+
+on:
+  pull_request:
+    paths:
+      - "install.sh"
+      - "COMPATIBILITY-MANIFEST.json"
+      - "README.md"
+      - "七固件安装使用说明.md"
+      - "COMPATIBILITY-AUDIT.md"
+      - ".github/workflows/build-arm.yml"
+      - ".github/workflows/build-arm-apk.yml"
+      - ".github/workflows/installer-static-validation.yml"
+      - ".github/workflows/publish-unified-release.yml"
+  push:
+    branches:
+      - main
+      - fix/universal-multiarch-installer
+    paths:
+      - "install.sh"
+      - "COMPATIBILITY-MANIFEST.json"
+      - "README.md"
+      - "七固件安装使用说明.md"
+      - "COMPATIBILITY-AUDIT.md"
+      - ".github/workflows/build-arm.yml"
+      - ".github/workflows/build-arm-apk.yml"
+      - ".github/workflows/installer-static-validation.yml"
+      - ".github/workflows/publish-unified-release.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-contract:
+    name: Shell syntax and architecture contract
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate POSIX shell syntax
+        run: sh -n install.sh
+
+      - name: Validate manifest JSON
+        run: python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
+
+      - name: Verify dynamic latest-release resolution
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'releases/latest' install.sh
+          grep -Fq 'API_URL="https://api.github.com/repos/${REPO}/releases/latest"' install.sh
+          grep -Fq 'TAG="$RELEASE_TAG"' install.sh
+          if grep -Fq 'TAG="openrung-x86_64-universal-v1.1.0"' install.sh; then
+            echo "Installer still pins v1.1.0" >&2
+            exit 1
+          fi
+          grep -Fq 'PRERELEASE' install.sh
+          grep -Fq 'DRAFT' install.sh
+
+      - name: Verify x86_64, ARM64 and ARMv7 selectors exist
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Eq 'x86_64|amd64' install.sh
+          grep -Eq 'aarch64|arm64' install.sh
+          grep -Eq 'armv7l|armv7' install.sh
+          grep -Fq 'apk --print-arch' install.sh
+          grep -Fq 'opkg print-architecture' install.sh
+          grep -Fq 'sha256sum -c selected.sha256' install.sh
+
+
+      - name: Verify ARMv5/v6 removal, draft-only publishing and Chinese download links
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -Eq 'arm-arm1176|arm-mpcore|arm-arm926|arm-xscale' .github/workflows/build-arm.yml; then
+            echo "Unsupported ARMv5/v6 target remains in the ARM IPK matrix" >&2
+            exit 1
+          fi
+          for workflow in .github/workflows/build-arm.yml .github/workflows/build-arm-apk.yml; do
+            grep -Fq 'release.get("draft") is not True' "$workflow"
+          done
+          test ! -e .github/workflows/update-unified-release.yml
+          if grep -Fq '/releases/download/openrung-x86_64-universal-v1.1.0/' README.md 七固件安装使用说明.md; then
+            echo "Chinese documentation still pins package downloads to v1.1.0" >&2
+            exit 1
+          fi
+          grep -Fq '/releases/latest/download/install.sh' README.md
+          grep -Fq '/releases/latest/download/install.sh' 七固件安装使用说明.md
+          grep -Fq 'workflow_dispatch:' .github/workflows/publish-unified-release.yml
+          grep -Fq 'gh release create "$RELEASE_TAG"' .github/workflows/publish-unified-release.yml
+          grep -Fq -- '--draft' .github/workflows/publish-unified-release.yml
+          grep -Fq 'sha256sum *-arm*.ipk *-aarch64-*.ipk > ARM-SHA256SUMS' .github/workflows/publish-unified-release.yml
+          if grep -Eq 'gh release edit.*v1\.1\.0|TAG="openrung-x86_64-universal-v1\.1\.0"' .github/workflows/publish-unified-release.yml; then
+            echo "Release workflow still targets the existing v1.1.0 release" >&2
+            exit 1
+          fi
+
+      - name: Verify installer mappings against the compatibility manifest
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          script = Path("install.sh").read_text()
+          manifest = json.loads(Path("COMPATIBILITY-MANIFEST.json").read_text())
+          for group in manifest["targets"]:
+              for entry in group.get("entries", []):
+                  if entry.get("client_asset"):
+                      assert entry["client_asset"] in script, f"installer missing client asset {entry['client_asset']}"
+                  if entry.get("luci_asset"):
+                      assert entry["luci_asset"] in script, f"installer missing LuCI asset {entry['luci_asset']}"
+                  suffix = entry.get("asset_suffix")
+                  if suffix:
+                      assert f'SUFFIX="{suffix}"' in script, f"installer missing ABI suffix {suffix}"
+          for required in (
+              'CHECKSUMS="SHA256SUMS"',
+              'CHECKSUMS="ARM-SHA256SUMS"',
+              'CHECKSUMS="ARM-APK-SHA256SUMS"',
+              'apk --print-arch',
+              'opkg print-architecture',
+              'sha256sum -c selected.sha256',
+          ):
+              assert required in script, f"installer missing selector/checksum contract: {required}"
+          print("PASS: installer package selectors and checksum manifests match the compatibility manifest")
+          PY
+
+      - name: Verify compatibility manifest architecture groups
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          data = json.loads(Path("COMPATIBILITY-MANIFEST.json").read_text())
+          families = {item["family"] for item in data["targets"]}
+          required = {"x86_64", "ARM64-IPK", "ARM32-IPK", "ARM64-APK", "ARM32-APK"}
+          missing = required - families
+          if missing:
+              raise SystemExit(f"Missing architecture groups: {sorted(missing)}")
+          print("PASS:", ", ".join(sorted(required)))
+          PY

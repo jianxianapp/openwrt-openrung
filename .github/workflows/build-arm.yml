@@ -7,7 +7,20 @@ on:
         description: "OpenRung upstream git ref (tag/branch/commit)"
         required: false
         default: "main"
+      release_tag:
+        description: "Existing draft Release tag only; formal releases are never modified. Leave empty for build-only"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - "package/**"
+      - "COPYRIGHT.md"
+      - "DISTRIBUTION-NOTICE-ADDENDUM.md"
+      - "LICENSE"
+      - ".github/workflows/build-arm.yml"
   push:
+    branches:
+      - main
     paths:
       - "package/**"
       - "COPYRIGHT.md"
@@ -95,24 +108,6 @@ jobs:
             goarch: arm
             goarm: "7"
             package_arch: arm_cortex-a15_neon-vfpv4
-
-          # ARMv6 and ARMv5TE targets use separate Go instruction baselines.
-          - name: arm-arm1176
-            goarch: arm
-            goarm: "6"
-            package_arch: arm_arm1176jzf-s_vfp
-          - name: arm-mpcore
-            goarch: arm
-            goarm: "6"
-            package_arch: arm_mpcore_vfp
-          - name: arm-arm926
-            goarch: arm
-            goarm: "5"
-            package_arch: arm_arm926ej-s
-          - name: arm-xscale
-            goarch: arm
-            goarm: "5"
-            package_arch: arm_xscale
 
     steps:
       - name: Checkout packaging repository
@@ -249,10 +244,23 @@ jobs:
             tar -tzf verify/data.tar.gz >/dev/null
             rm -rf verify
           done
+
+          mkdir -p verify-client verify-luci
+          tar -xzf "out/openrung-client-${BUILD_NAME}.ipk" -C verify-client
+          tar -xzf "out/luci-app-openrung-${BUILD_NAME}.ipk" -C verify-luci
+          CLIENT_CONTROL="$(tar -xOzf verify-client/control.tar.gz ./control)"
+          LUCI_CONTROL="$(tar -xOzf verify-luci/control.tar.gz ./control)"
+          echo "$CLIENT_CONTROL" | grep -Fx "Architecture: $PACKAGE_ARCH"
+          echo "$LUCI_CONTROL" | grep -Fx "Architecture: all"
+          rm -rf verify-client verify-luci
           sh -n package/openrung-client/openrung-client-wrapper
           sh -n package/openrung-client/openrung.init
           sh -n package/openrung-client/openrung.postinst
-          sha256sum out/*.ipk > out/ARM-SHA256SUMS
+          (
+            cd out
+            sha256sum ./*.ipk > ARM-SHA256SUMS
+            sha256sum -c ARM-SHA256SUMS
+          )
           cat out/ARM-SHA256SUMS
           ls -lh out/
 
@@ -265,9 +273,34 @@ jobs:
           retention-days: 30
 
   publish-arm-release-assets:
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
     needs: build-arm
     runs-on: ubuntu-24.04
     steps:
+      - name: Validate explicitly selected release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RELEASE_TAG="${{ inputs.release_tag }}"
+          export RELEASE_TAG
+          [ -n "$RELEASE_TAG" ] || { echo "release_tag is required for publishing" >&2; exit 1; }
+          curl --fail --location --retry 3 \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" -o release.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          release = json.loads(Path("release.json").read_text())
+          expected = __import__("os").environ["RELEASE_TAG"]
+          if release.get("tag_name") != expected or release.get("prerelease") or release.get("draft") is not True:
+              raise SystemExit("Target must be the explicitly selected draft release; formal releases and prereleases are blocked")
+          print("Uploading ARM assets to explicitly selected draft release:", release["tag_name"])
+          with open(__import__("os").environ["GITHUB_ENV"], "a") as env:
+              env.write("RELEASE_TAG=" + release["tag_name"] + "\n")
+          PY
+
       - name: Download ARM build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -302,10 +335,10 @@ jobs:
           (cd out && sha256sum *.ipk > ARM-SHA256SUMS)
           cat out/ARM-SHA256SUMS
 
-      - name: Add ARM packages to the existing unified formal release
+      - name: Add ARM packages to the explicitly selected draft release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: openrung-x86_64-universal-v1.1.0
+          tag_name: ${{ inputs.release_tag }}
           files: |
             out/*.ipk
             out/ARM-SHA256SUMS
