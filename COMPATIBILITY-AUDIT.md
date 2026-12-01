@@ -10,8 +10,8 @@
 - x86_64 SDK 矩阵明确使用 OpenWrt SDK 的 `x86/64` target（subtarget 为 `64`），不是对所有 x86_64 设备逐型号构建。
 - ARM IPK 工作流按 OpenWrt package ABI/Go 指令集基线构建；ARM APK 工作流按官方 armsr SDK target 构建。
 - LuCI 包的控制信息使用 `Architecture: all`；客户端核心包按具体 CPU/package ABI 构建。不能用 LuCI 包的 `all` 推断客户端核心包通用。
-- 当前安装器能采集 CPU、固件标识/版本、ABI 和包管理器等部分信息，并在安装前校验 SHA256；但它**没有完整强制匹配** `release.target`、`release.target_subtarget`、`board_name` 和 `model` 的正式兼容清单。它还保留 `OPENRUNG_FIRMWARE` 手动覆盖识别路径。
-- 因此，当前 v1.1.0 不能被描述为“所有维度严格匹配后才安装”。未知 board/model 并未被统一作为拒绝条件。要实现用户要求的严格模式，仍需同步改造安装器、生成可信兼容性清单，并对每个构建目标执行测试。
+- 当前安装器能采集 CPU、固件标识/版本、ABI 和包管理器等部分信息，并在安装前校验 SHA256；但它**没有完整强制匹配** `release.target`、`release.target_subtarget`、`board_name` 和 `model` 的正式兼容清单。此前保留的 `OPENRUNG_FIRMWARE` 手动覆盖识别路径已从 main 分支安装器移除；固件身份现在只能由设备实际系统信息判断。
+- 因此，当前 v1.1.0 仍不能被描述为“所有维度严格匹配后才安装”。未知 board/model 并未被统一作为拒绝条件。要实现用户要求的严格模式，仍需同步改造安装器、生成可信兼容性清单，并对每个构建目标执行测试。
 - ARM IPK 与 ARM APK 工作流的发布步骤目前均指向旧标签 `openrung-x86_64-universal-v1.0.0`；当前 v1.1.0 Release 中虽然能看到 ARM 资产，但工作流后续重跑/新增资产存在发布到旧标签的风险。
 
 ## 2. 设备检测维度与当前实现状态
@@ -113,7 +113,8 @@ ARM APK 只覆盖上述明确目标；不能据此声称其他 ARM APK ABI 已�
 1. `.github/workflows/build-arm.yml` 的发布步骤使用 `openrung-x86_64-universal-v1.0.0`。
 2. `.github/workflows/build-arm-apk.yml` 的发布步骤也使用 `openrung-x86_64-universal-v1.0.0`。
 3. 当前推荐安装命令固定下载 v1.1.0；后续 ARM 构建如果继续发布到 v1.0.0，安装器和新构建产物可能不在同一个 Release。
-4. 当前安装器还没有强制校验 target/subtarget/board_name/model 的完整兼容清单，故说明不能宣称这些维度已完成严格匹配。
+4. 当前安装器仍没有强制校验 target/subtarget/board_name/model 的完整兼容清单，故说明不能宣称这些维度已完成严格匹配。
+5. 已修复 ARM IPK 与 ARM APK 工作流的发布标签：统一从 v1.0.0 改为当前正式版 v1.1.0，避免 ARM 构建资产写入旧 Release。
 5. x86_64 SDK 矩阵说明的是 SDK target/subtarget 和包 ABI，不是每个物理设备的 board/model 白名单。
 
 ## 6. 严格模式完成标准（后续代码变更必须满足）
