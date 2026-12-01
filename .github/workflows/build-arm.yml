@@ -305,7 +305,7 @@ jobs:
       - name: Add ARM packages to the existing unified formal release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: openrung-x86_64-universal-v1.0.0
+          tag_name: openrung-x86_64-universal-v1.1.0
           files: |
             out/*.ipk
             out/ARM-SHA256SUMS
