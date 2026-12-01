@@ -39,7 +39,7 @@
           "package_arch": "x86_64",
           "client_asset": "openrung-client-openwrt-25.12-SNAPSHOT.apk",
           "luci_asset": "luci-app-openrung-openwrt-25.12-SNAPSHOT.apk",
-          "checksum_asset": "SHA256SUMS"
+          "checksum_asset": "GitHub Release API assets[].digest (sha256)"
         },
         {
           "firmware": "OpenWrt",
@@ -49,7 +49,7 @@
           "package_arch": "x86_64",
           "client_asset": "openrung-client-openwrt-25.12.6.apk",
           "luci_asset": "luci-app-openrung-openwrt-25.12.6.apk",
-          "checksum_asset": "SHA256SUMS"
+          "checksum_asset": "GitHub Release API assets[].digest (sha256)"
         },
         {
           "firmware": "OpenWrt",
@@ -59,7 +59,7 @@
           "package_arch": "x86_64",
           "client_asset": "openrung-client-openwrt-24.10.8.ipk",
           "luci_asset": "luci-app-openrung-openwrt-24.10.8.ipk",
-          "checksum_asset": "SHA256SUMS"
+          "checksum_asset": "GitHub Release API assets[].digest (sha256)"
         },
         {
           "firmware": "ImmortalWrt",
@@ -69,7 +69,7 @@
           "package_arch": "x86_64",
           "client_asset": "openrung-client-immortalwrt-25.12.2.apk",
           "luci_asset": "luci-app-openrung-immortalwrt-25.12.2.apk",
-          "checksum_asset": "SHA256SUMS"
+          "checksum_asset": "GitHub Release API assets[].digest (sha256)"
         },
         {
           "firmware": "OpenWrt",
@@ -79,7 +79,7 @@
           "package_arch": "x86_64",
           "client_asset": "openrung-client-openwrt-23.05.6.ipk",
           "luci_asset": "luci-app-openrung-openwrt-23.05.6.ipk",
-          "checksum_asset": "SHA256SUMS"
+          "checksum_asset": "GitHub Release API assets[].digest (sha256)"
         },
         {
           "firmware": "LEDE",
@@ -89,7 +89,7 @@
           "package_arch": "x86_64",
           "client_asset": "openrung-client-lede.ipk",
           "luci_asset": "luci-app-openrung-lede.ipk",
-          "checksum_asset": "SHA256SUMS",
+          "checksum_asset": "GitHub Release API assets[].digest (sha256)",
           "provenance": "legacy x86_64 release asset; not represented by current SDK matrix"
         },
         {
@@ -100,7 +100,7 @@
           "package_arch": "x86_64",
           "client_asset": "openrung-client-istoreos.apk",
           "luci_asset": "luci-app-openrung-istoreos.apk",
-          "checksum_asset": "SHA256SUMS",
+          "checksum_asset": "GitHub Release API assets[].digest (sha256)",
           "provenance": "legacy x86_64 release asset; not represented by current SDK matrix"
         },
         {
@@ -111,7 +111,7 @@
           "package_arch": "x86_64",
           "client_asset": "openrung-client-kwrt.apk",
           "luci_asset": "luci-app-openrung-kwrt.apk",
-          "checksum_asset": "SHA256SUMS",
+          "checksum_asset": "GitHub Release API assets[].digest (sha256)",
           "provenance": "legacy x86_64 release asset; not represented by current SDK matrix"
         },
         {
@@ -122,10 +122,11 @@
           "package_arch": "x86_64",
           "client_asset": "openrung-client-x-wrt.apk",
           "luci_asset": "luci-app-openrung-x-wrt.apk",
-          "checksum_asset": "SHA256SUMS",
+          "checksum_asset": "GitHub Release API assets[].digest (sha256)",
           "provenance": "legacy x86_64 release asset; not represented by current SDK matrix"
         }
-      ]
+      ],
+      "checksum_method": "Verify downloaded bytes against GitHub Release API asset digest; do not assume SHA256SUMS contains every legacy asset."
     },
     {
       "family": "ARM64-IPK",
