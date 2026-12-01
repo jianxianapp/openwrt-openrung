@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "project": "OpenRung",
+  "repository": "mengxianbo/openwrt-openrung",
+  "release_reference": "openrung-x86_64-universal-v1.1.0",
+  "status": "build-matrix-compatibility-list",
+  "matching_policy": "informational-compatibility-list; no exact board_name or model allowlist",
+  "important_notes": [
+    "本清单按仓库构建工作流、包 ABI 和安装器当前识别逻辑整理，不代表所有实体设备均已逐台实机验证。",
+    "不对 board_name 或 model 做精确白名单匹配；设备仍须满足对应 CPU 架构、软件包 ABI、包管理器和包格式要求。",
+    "只有 Release 中存在对应客户端包、LuCI 包及校验记录时，才可安装。",
+    "SDK target/subtarget 是构建目标信息，不等于对该 target 下所有设备型号作出实机兼容保证。"
+  ],
+  "package_formats": {
+    "apk": { "package_manager": "apk", "file_extension": ".apk" },
+    "ipk": { "package_manager": "opkg", "file_extension": ".ipk" }
+  },
+  "targets": [
+    {
+      "family": "x86_64",
+      "cpu_arch": ["x86_64", "amd64"],
+      "sdk_target": "x86",
+      "sdk_subtarget": "64",
+      "entries": [
+        { "firmware": "OpenWrt", "version": "25.12-SNAPSHOT", "package_manager": "apk", "package_format": "apk", "package_arch": "x86_64", "client_asset": "openrung-client-openwrt-25.12-SNAPSHOT.apk", "luci_asset": "luci-app-openrung-openwrt-25.12-SNAPSHOT.apk", "checksum_asset": "SHA256SUMS" },
+        { "firmware": "OpenWrt", "version": "25.12.6", "package_manager": "apk", "package_format": "apk", "package_arch": "x86_64", "client_asset": "openrung-client-openwrt-25.12.6.apk", "luci_asset": "luci-app-openrung-openwrt-25.12.6.apk", "checksum_asset": "SHA256SUMS" },
+        { "firmware": "OpenWrt", "version": "24.10.8", "package_manager": "opkg", "package_format": "ipk", "package_arch": "x86_64", "client_asset": "openrung-client-openwrt-24.10.8.ipk", "luci_asset": "luci-app-openrung-openwrt-24.10.8.ipk", "checksum_asset": "SHA256SUMS" },
+        { "firmware": "ImmortalWrt", "version": "25.12.2", "package_manager": "apk", "package_format": "apk", "package_arch": "x86_64", "client_asset": "openrung-client-immortalwrt-25.12.2.apk", "luci_asset": "luci-app-openrung-immortalwrt-25.12.2.apk", "checksum_asset": "SHA256SUMS" },
+        { "firmware": "OpenWrt", "version": "23.05.6", "package_manager": "opkg", "package_format": "ipk", "package_arch": "x86_64", "client_asset": "openrung-client-openwrt-23.05.6.ipk", "luci_asset": "luci-app-openrung-openwrt-23.05.6.ipk", "checksum_asset": "SHA256SUMS" }
+      ]
+    },
+    {
+      "family": "ARM64-IPK",
+      "cpu_arch": ["aarch64", "arm64"],
+      "package_manager": "opkg",
+      "package_format": "ipk",
+      "entries": [
+        { "package_arch": "aarch64_generic", "asset_suffix": "arm64" },
+        { "package_arch": "aarch64_armv8-a", "asset_suffix": "aarch64-armv8-a" },
+        { "package_arch": "aarch64_cortex-a53", "asset_suffix": "aarch64-cortex-a53" },
+        { "package_arch": "aarch64_cortex-a72", "asset_suffix": "aarch64-cortex-a72" },
+        { "package_arch": "aarch64_cortex-a76", "asset_suffix": "aarch64-cortex-a76" }
+      ],
+      "asset_pattern": {
+        "client": "openrung-client-{asset_suffix}.ipk",
+        "luci": "luci-app-openrung-{asset_suffix}.ipk"
+      },
+      "checksum_asset": "ARM-SHA256SUMS"
+    },
+    {
+      "family": "ARM32-IPK",
+      "cpu_arch": ["armv7l", "armv6l", "armv5l", "armv7", "arm"],
+      "package_manager": "opkg",
+      "package_format": "ipk",
+      "entries": [
+        { "package_arch": "arm_cortex-a7", "asset_suffix": "arm32" },
+        { "package_arch": "arm_cortex-a5", "asset_suffix": "arm-cortex-a5" },
+        { "package_arch": "arm_cortex-a5_neon-vfpv4", "asset_suffix": "arm-cortex-a5-neon" },
+        { "package_arch": "arm_cortex-a7_neon-vfpv4", "asset_suffix": "arm-cortex-a7-neon" },
+        { "package_arch": "arm_cortex-a8_vfpv3", "asset_suffix": "arm-cortex-a8" },
+        { "package_arch": "arm_cortex-a9", "asset_suffix": "arm-cortex-a9" },
+        { "package_arch": "arm_cortex-a9_neon", "asset_suffix": "arm-cortex-a9-neon" },
+        { "package_arch": "arm_cortex-a9_vfpv3", "asset_suffix": "arm-cortex-a9-vfpv3" },
+        { "package_arch": "arm_cortex-a9_vfpv3-d16", "asset_suffix": "arm-cortex-a9-vfpv3-d16" },
+        { "package_arch": "arm_cortex-a15_neon-vfpv4", "asset_suffix": "arm-cortex-a15" },
+        { "package_arch": "arm_arm1176jzf-s_vfp", "asset_suffix": "arm-arm1176" },
+        { "package_arch": "arm_mpcore_vfp", "asset_suffix": "arm-mpcore" },
+        { "package_arch": "arm_arm926ej-s", "asset_suffix": "arm-arm926" },
+        { "package_arch": "arm_xscale", "asset_suffix": "arm-xscale" }
+      ],
+      "asset_pattern": {
+        "client": "openrung-client-{asset_suffix}.ipk",
+        "luci": "luci-app-openrung-{asset_suffix}.ipk"
+      },
+      "checksum_asset": "ARM-SHA256SUMS"
+    },
+    {
+      "family": "ARM64-APK",
+      "cpu_arch": ["aarch64", "arm64"],
+      "sdk_target": "armsr",
+      "sdk_subtarget": "armv8",
+      "package_manager": "apk",
+      "package_format": "apk",
+      "entries": [
+        { "package_arch": "aarch64_generic", "client_asset": "openrung-client-arm64-aarch64_generic.apk", "luci_asset": "luci-app-openrung-arm64-aarch64_generic.apk" }
+      ],
+      "checksum_asset": "ARM-APK-SHA256SUMS",
+      "sdk_version": "25.12.6"
+    },
+    {
+      "family": "ARM32-APK",
+      "cpu_arch": ["armv7l", "armv7", "arm"],
+      "sdk_target": "armsr",
+      "sdk_subtarget": "armv7",
+      "package_manager": "apk",
+      "package_format": "apk",
+      "entries": [
+        { "package_arch": "arm_cortex-a15_neon-vfpv4", "client_asset": "openrung-client-arm32-arm_cortex-a15_neon-vfpv4.apk", "luci_asset": "luci-app-openrung-arm32-arm_cortex-a15_neon-vfpv4.apk" }
+      ],
+      "checksum_asset": "ARM-APK-SHA256SUMS",
+      "sdk_version": "25.12.6"
+    }
+  ],
+  "not_in_scope": [
+    "没有对应 package ABI 构建项或 Release 安装包的架构",
+    "MIPS、MIPS64、PowerPC、RISC-V 等未列出的架构",
+    "仅有相似 CPU 名称但软件包 ABI 不匹配的设备",
+    "缺少对应固件包管理器或 Release 校验记录的系统"
+  ]
+}
