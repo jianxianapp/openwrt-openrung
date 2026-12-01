@@ -155,7 +155,7 @@ jobs:
       - name: Publish ARM APK assets to the existing formal release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: openrung-x86_64-universal-v1.0.0
+          tag_name: openrung-x86_64-universal-v1.1.0
           files: |
             out/openrung-client-*.apk
             out/luci-app-openrung-*.apk
