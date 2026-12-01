@@ -214,7 +214,8 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
     BOARD_TEXT="$(lower "$(ubus call system board 2>/dev/null | tr '\n' ' ')")"
   fi
   DETECT_TEXT="$(lower "$OS_ID $OS_DESC $OS_RELEASE $OS_TEXT $OS_EXTRA $BOARD_TEXT")"
-  FW="${OPENRUNG_FIRMWARE:-}"
+  # Firmware identity is detected only from the running system; no environment override is accepted.
+  FW=""
 
   # Prefer the exact installed distribution ID. Do not let ID_LIKE or
   # generic compatibility text override an explicit OpenWrt identity.
