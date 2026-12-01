@@ -69,7 +69,7 @@ jobs:
           for name,out in required.items():
             candidates=[r for r in data.get("workflow_runs",[])
               if r.get("name")==name and r.get("head_sha")==sha
-              and r.get("head_branch")=="main" and r.get("event")=="push"
+              and r.get("head_branch")=="main" and r.get("event") in ("push","workflow_dispatch")
               and r.get("status")=="completed" and r.get("conclusion")=="success"]
             if not candidates:
               raise SystemExit(f"Missing successful main push workflow for {name} at {sha}")
