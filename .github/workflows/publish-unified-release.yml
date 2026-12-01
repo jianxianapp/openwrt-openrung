@@ -366,6 +366,11 @@ jobs:
               raise SystemExit("Release page body does not match RELEASE-NOTES.md")
           print("Draft Release page body synchronized with full install/uninstall/architecture notes")
           PY
+          # Keep the downloadable RELEASE-NOTES.md asset in sync with the page body.
+          # --clobber replaces the same-named asset on this Draft; the following
+          # fresh API read and digest check prove the uploaded bytes match exactly.
+          gh release upload "$RELEASE_TAG" dist/RELEASE-NOTES.md \
+            --repo "$GITHUB_REPOSITORY" --clobber
           gh api "repos/$GITHUB_REPOSITORY/releases/$EXISTING_RELEASE_ID" > dist/draft-release.json
           # Download install.sh by this Draft's asset ID (not /releases/latest).
           INSTALL_ASSET_ID="$(python3 - <<'PY'
