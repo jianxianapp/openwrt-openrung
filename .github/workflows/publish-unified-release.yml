@@ -237,8 +237,8 @@ jobs:
           SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
-          cat > dist/RELEASE-NOTES.md <<EOF
-          # OpenRung 多架构统一正式版 ${RELEASE_TAG}
+          cat > dist/RELEASE-NOTES.md <<'EOF'
+          # OpenRung 多架构统一正式版 @RELEASE_TAG@
 
           本版本由同一 main 提交的 x86_64、ARM64、ARMv7 构建矩阵生成。安装包、兼容性清单和 SHA256 校验文件均随本 Release 提供。
 
@@ -254,7 +254,7 @@ jobs:
           SSH 登录路由器，以 root 用户完整执行：
           ```sh
           rm -f /tmp/openrung-install.sh
-          wget -O /tmp/openrung-install.sh https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/install.sh
+          wget -O /tmp/openrung-install.sh https://github.com/@GITHUB_REPOSITORY@/releases/latest/download/install.sh
           chmod 755 /tmp/openrung-install.sh
           sh /tmp/openrung-install.sh
           ```
@@ -285,11 +285,20 @@ jobs:
           安装器会下载对应清单，并在安装前校验所选核心包和 LuCI 包。
 
           ## 五、源码、验证与发布状态
-          - 构建源码提交：${SOURCE_SHA}
+          - 构建源码提交：@SOURCE_SHA@
           - 随附件提供 install.sh、README、七固件安装使用说明、兼容性清单、兼容性审计说明及校验清单。
           - CI 检查只验证构建产物、安装器语法/静态规则、附件完整性和 SHA256；不代表已在所有实体 OpenWrt/iStoreOS 设备完成安装、升级、卸载和网络访问实测。
           - 本次只更新/创建 Draft Release，不自动发布；实机验收完成后再手动 Publish release。v1.1.0 保持不变。
           EOF
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p=Path("dist/RELEASE-NOTES.md")
+          s=p.read_text()
+          for k,v in {"@RELEASE_TAG@":os.environ["RELEASE_TAG"],"@SOURCE_SHA@":os.environ["SOURCE_SHA"],"@GITHUB_REPOSITORY@":os.environ["GITHUB_REPOSITORY"]}.items():
+              s=s.replace(k,v)
+          p.write_text(s)
+          PY
           # Draft releases without a published Git tag are not addressable through
           # /releases/tags/{tag}. Resolve them from the releases collection by ID.
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > dist/releases-before.json
@@ -298,9 +307,14 @@ jobs:
           from pathlib import Path
           tag=os.environ["RELEASE_TAG"]
           releases=json.loads(Path("dist/releases-before.json").read_text())
-          matches=[r for r in releases if r.get("tag_name")==tag and r.get("draft") is True]
+          matches=[r for r in releases if r.get("draft") is True
+                   and r.get("target_commitish")==os.environ["SOURCE_SHA"]
+                   and (r.get("tag_name")==tag
+                        or r.get("name")=="OpenRung 多架构统一正式版 "+tag
+                        or r.get("tag_name","").startswith("untagged-")
+                           and r.get("name","").endswith(tag))]
           if len(matches)>1:
-              raise SystemExit(f"Found multiple draft releases for {tag}")
+              raise SystemExit(f"Found multiple matching Draft releases for {tag}; refusing ambiguous update")
           print(matches[0]["id"] if matches else "")
           PY
           )"
@@ -334,6 +348,8 @@ jobs:
           import json
           from pathlib import Path
           payload={
+            "tag_name": __import__("os").environ["RELEASE_TAG"],
+            "target_commitish": __import__("os").environ["SOURCE_SHA"],
             "name": "OpenRung 多架构统一正式版 " + __import__("os").environ["RELEASE_TAG"],
             "body": Path("dist/RELEASE-NOTES.md").read_text()
           }
@@ -345,7 +361,7 @@ jobs:
           from pathlib import Path
           r=json.loads(Path("dist/release-updated.json").read_text())
           if r.get("draft") is not True or r.get("tag_name") != os.environ["RELEASE_TAG"]:
-              raise SystemExit("Refusing: release update did not return the expected Draft/tag")
+              raise SystemExit(f"Draft tag/state mismatch after update: draft={r.get('draft')!r}, tag={r.get('tag_name')!r}")
           if r.get("body") != Path("dist/RELEASE-NOTES.md").read_text():
               raise SystemExit("Release page body does not match RELEASE-NOTES.md")
           print("Draft Release page body synchronized with full install/uninstall/architecture notes")
