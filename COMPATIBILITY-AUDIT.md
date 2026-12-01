@@ -125,7 +125,7 @@ opkg print-architecture 2>/dev/null || true
 
 ## 7. Release 资产自动核验
 
-`.github/workflows/x86_64-compatibility-matrix.yml` 已统一针对 `openrung-x86_64-universal-v1.1.0` 检查 x86_64 固件包，覆盖 OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT、ImmortalWrt 25.12.2，以及 LEDE、iStoreOS、KWRT、X-WRT 历史资产。检查包括资产下载、SHA256、APK/IPK 容器格式及 IPK Architecture 元数据。
+`.github/workflows/x86_64-compatibility-matrix.yml` 已统一针对 `openrung-x86_64-universal-v1.1.0` 检查 x86_64 固件包，覆盖 OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT、ImmortalWrt 25.12.2，以及 LEDE、iStoreOS、KWRT、X-WRT 历史资产。检查包括资产下载、GitHub Release API 中每个资产的 SHA256 digest、APK/IPK 容器格式及 IPK Architecture 元数据。这样不会依赖并不覆盖所有旧版资产的单一 SHA256SUMS 文件。
 
 ## 8. 当前正式版说明
 
