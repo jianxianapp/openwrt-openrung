@@ -71,18 +71,31 @@ jobs:
           set -euo pipefail
           mkdir -p verify
           cd verify
-          curl --fail --location --retry 3 "${RELEASE_BASE}/SHA256SUMS" -o SHA256SUMS
+          RELEASE_API="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}"
+          curl --fail --location --retry 3 "${RELEASE_API}" -o release.json
           for package in "${{ matrix.client }}" "${{ matrix.luci }}"; do
             curl --fail --location --retry 3 "${RELEASE_BASE}/${package}" -o "${package}"
           done
-          awk -v a="${{ matrix.client }}" -v b="${{ matrix.luci }}" '
-            NF >= 2 && ($2 == a || $2 == "*" a || $2 == b || $2 == "*" b) { print; found[$2]=1 }
-            END {
-              if (!found[a] && !found["*" a]) exit 2
-              if (!found[b] && !found["*" b]) exit 2
-            }
-          ' SHA256SUMS > selected.sha256
-          sha256sum -c selected.sha256
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          release = json.loads(Path("release.json").read_text())
+          expected_tag = "openrung-x86_64-universal-v1.1.0"
+          if release.get("tag_name") != expected_tag or release.get("draft") or release.get("prerelease"):
+              raise SystemExit("Unexpected, draft, or prerelease release metadata")
+
+          assets = {item["name"]: item.get("digest") for item in release.get("assets", [])}
+          for filename in ("${{ matrix.client }}", "${{ matrix.luci }}"):
+              expected = assets.get(filename)
+              if not expected or not expected.startswith("sha256:"):
+                  raise SystemExit(f"Missing GitHub SHA256 digest for {filename}")
+              actual = hashlib.sha256(Path(filename).read_bytes()).hexdigest()
+              if actual.lower() != expected.split(":", 1)[1].lower():
+                  raise SystemExit(f"SHA256 mismatch for {filename}")
+              print(f"PASS SHA256 {filename}")
+          PY
 
       - name: Verify package container and architecture metadata
         shell: bash
