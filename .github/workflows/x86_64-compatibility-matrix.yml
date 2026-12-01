@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         include:
           - firmware: OpenWrt 25.12-SNAPSHOT
@@ -72,9 +73,9 @@ jobs:
           mkdir -p verify
           cd verify
           RELEASE_API="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}"
-          curl --fail --location --retry 3 "${RELEASE_API}" -o release.json
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "${RELEASE_API}" -o release.json
           for package in "${{ matrix.client }}" "${{ matrix.luci }}"; do
-            curl --fail --location --retry 3 "${RELEASE_BASE}/${package}" -o "${package}"
+            curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "${RELEASE_BASE}/${package}" -o "${package}"
           done
           python3 - <<'PY'
           import hashlib
