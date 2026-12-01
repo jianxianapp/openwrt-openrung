@@ -40,7 +40,7 @@ sh /tmp/openrung-install.sh
 
 以上列出的是当前 Release 的具体构建目标；不要将 IPK 与 APK 混用，也不要把未列出的固件版本视为已验证支持。
 
-**兼容性审计状态：** 已移除 `OPENRUNG_FIRMWARE` 环境变量覆盖，ARM IPK/APK 构建工作流已统一发布到 v1.1.0；但安装器仍未将 target/subtarget、Board Name、Model 纳入完整强制白名单匹配，因此目前不能称为全维度严格兼容。请阅读[设备兼容性与安装器全量检测审计](./COMPATIBILITY-AUDIT.md)，不要把有构建包等同于已逐型号验证。
+**兼容性清单：** 已同步机器可读的 [COMPATIBILITY-MANIFEST.json](./COMPATIBILITY-MANIFEST.json) 和[兼容性审计说明](./COMPATIBILITY-AUDIT.md)。本项目采用通用兼容性识别，不要求 Board Name / Model 精确命中白名单；仍会按 CPU 架构、软件包 ABI、包管理器、包格式及 Release 资产选择安装包，并执行 SHA256 校验。兼容清单按构建矩阵整理，不代表每个实体设备型号均已实机验证。
 
 ## ARM 架构支持
 
