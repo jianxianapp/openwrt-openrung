@@ -34,8 +34,12 @@
 | OpenWrt | 24.10.8 | x86/64 | IPK | x86_64 |
 | ImmortalWrt | 25.12.2 | x86/64 | APK | x86_64 |
 | OpenWrt | 23.05.6 | x86/64 | IPK | x86_64 |
+| LEDE | 23.05（历史资产标签，未声明精确构建修订） | 构建元数据未声明 | IPK | x86_64 |
+| iStoreOS | Release 历史资产，未声明精确固件版本 | 构建元数据未声明 | APK | x86_64 |
+| KWRT | Release 历史资产，未声明精确固件版本 | 构建元数据未声明 | APK | x86_64 |
+| X-WRT | Release 历史资产，未声明精确固件版本 | 构建元数据未声明 | APK | x86_64 |
 
-Release 中 LEDE、iStoreOS、KWRT、X-WRT 等资产是否可安装，仍以安装器识别分支、包格式、实际 Release 资产和 SHA256 清单为准。不能只根据固件名称或相似描述推断兼容。
+LEDE、iStoreOS、KWRT、X-WRT 已作为历史 x86_64 Release 资产纳入机器可读清单；其当前工作流未声明精确 SDK 版本/target，因此清单明确标注为历史资产，不能虚构构建来源。安装时仍以安装器识别分支、包格式、实际 Release 资产和 SHA256 清单为准。
 
 ## 4. ARM 构建矩阵
 
@@ -119,7 +123,11 @@ echo '===== OPKG ABI ====='
 opkg print-architecture 2>/dev/null || true
 ```
 
-## 7. 当前正式版说明
+## 7. Release 资产自动核验
+
+`.github/workflows/x86_64-compatibility-matrix.yml` 已统一针对 `openrung-x86_64-universal-v1.1.0` 检查 x86_64 固件包，覆盖 OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT、ImmortalWrt 25.12.2，以及 LEDE、iStoreOS、KWRT、X-WRT 历史资产。检查包括资产下载、SHA256、APK/IPK 容器格式及 IPK Architecture 元数据。
+
+## 8. 当前正式版说明
 
 当前 v1.1.0 的安装器和 Release 资产仍按其现有固件识别分支及 ABI 映射工作。本兼容清单用于汇总构建目标和安装包范围，不把 v1.1.0 描述为逐设备型号验证版，也不声称所有列出的设备均已实机测试。
 
