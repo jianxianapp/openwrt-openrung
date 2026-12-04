@@ -21,14 +21,7 @@ chmod 755 /tmp/openrung-install.sh
 sh /tmp/openrung-install.sh
 ```
 
-**正式版安装命令：** 从 GitHub 最新已发布的稳定 Release 下载安装器；正式版发布后，此命令会自动获取新版脚本和对应软件包。每次安装或升级前请重新下载，不要重复使用设备上的旧脚本。
-
-```sh
-rm -f /tmp/openrung-install.sh
-wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/latest/download/install.sh
-chmod 755 /tmp/openrung-install.sh
-sh /tmp/openrung-install.sh
-```
+**正式版安装命令：** 上方命令从 GitHub 最新已发布的稳定 Release 下载安装器；正式版发布后会自动获取新版脚本和对应软件包。每次安装或升级前请重新下载，不要重复使用设备上的旧脚本。
 
 **测试最新主分支安装器（新版正式版发布前使用）：** 如果需要提前测试刚提交的自适应安装逻辑，可从 main 分支下载脚本：
 
