@@ -4,14 +4,16 @@
   "repository": "mengxianbo/openwrt-openrung",
   "release_reference": "latest-stable-release (GitHub /releases/latest)",
   "status": "build-matrix-compatibility-list",
-  "matching_policy": "informational-compatibility-list; no exact board_name or model allowlist",
+  "matching_policy": "branch-adaptive-for-official-openwrt-x86_64; strict-cpu-package-abi-and-package-manager-checks",
   "important_notes": [
+    "官方 OpenWrt x86_64 安装器按稳定分支自动匹配：23.05.x 使用 23.05.6 IPK 构建基线，24.10.x（含 24.10.3）使用 24.10.8 IPK 构建基线，25.12.x 使用 25.12.6 APK 构建基线；只在同一稳定分支内复用包，不跨分支或包格式安装。",
     "本清单按仓库构建工作流、包 ABI 和安装器当前识别逻辑整理，不代表所有实体设备均已逐台实机验证。",
     "不对 board_name 或 model 做精确白名单匹配；设备仍须满足对应 CPU 架构、软件包 ABI、包管理器和包格式要求。",
     "只有 Release 中存在对应客户端包、LuCI 包及校验记录时，才可安装。",
     "SDK target/subtarget 是构建目标信息，不等于对该 target 下所有设备型号作出实机兼容保证。",
     "安装器从 GitHub /releases/latest 获取最新稳定正式版；必须在该 Release 中找到所选客户端、LuCI 包和对应 SHA256 清单，否则停止安装。",
-    "本统一安装器的 32 位 ARM CPU 入口仅接受 armv7l/armv7；ARMv5、ARMv6 即使历史清单或固件 ABI 存在，也会被拒绝。"
+    "本统一安装器的 32 位 ARM CPU 入口仅接受 armv7l/armv7；ARMv5、ARMv6 即使历史清单或固件 ABI 存在，也会被拒绝。",
+    "补丁版本兼容是同一 OpenWrt 稳定分支的包 ABI/依赖兼容策略，不等于每个补丁版本均完成实机验证；未来主版本、滚动 SNAPSHOT 和未列分支需新增对应 SDK 构建并验证。"
   ],
   "package_formats": {
     "apk": {
@@ -273,5 +275,27 @@
     "Manifest entries with an exact SDK version and target are derived from the current build workflow matrix.",
     "Legacy firmware entries are included because the installer selects these named assets and they exist in the v1.1.0 Release; their exact source SDK version/target is not declared in the current workflow files.",
     "No Board Name or Model exact-match allowlist is used."
-  ]
+  ],
+  "version_branch_rules": {
+    "OpenWrt x86_64": [
+      {
+        "release_pattern": "23.05.x",
+        "package_manager": "opkg",
+        "build_baseline": "23.05.6",
+        "package_format": "ipk"
+      },
+      {
+        "release_pattern": "24.10.x",
+        "package_manager": "opkg",
+        "build_baseline": "24.10.8",
+        "package_format": "ipk"
+      },
+      {
+        "release_pattern": "25.12.x",
+        "package_manager": "apk",
+        "build_baseline": "25.12.6",
+        "package_format": "apk"
+      }
+    ]
+  }
 }
