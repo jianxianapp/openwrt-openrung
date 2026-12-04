@@ -48,25 +48,16 @@ function status.cfgvalue(self, section)
     return translate("服务未监听；固定地址 127.0.0.1:44025")
 end
 
-local pw_service = s:option(ListValue, "passwall_service", translate("PassWall 自动适配"))
-pw_service:value("auto", translate("自动识别（只安装一套时）"))
-pw_service:value("passwall", "PassWall")
-pw_service:value("passwall2", "PassWall 2")
-pw_service.default = "auto"
-pw_service.rmempty = false
-pw_service.description = translate("自动创建/更新 OpenRung 专用 SOCKS5 节点；两套同时安装时需明确选择。不会切换当前节点、重启 PassWall 或修改其他节点和分流规则。")
+local endpoint = s:option(DummyValue, "_manual_endpoint", translate("PassWall 手动添加参数"))
+endpoint.rawhtml = false
+function endpoint.cfgvalue(self, section)
+    return "SOCKS5；地址：127.0.0.1；端口：44025；认证：默认无（如自行启用认证则填写对应凭据）"
+end
 
-local pw_status = s:option(DummyValue, "_passwall_status", translate("PassWall 节点同步状态"))
-pw_status.rawhtml = false
-function pw_status.cfgvalue(self, section)
-    local value = sys.exec("cat /var/run/openrung-passwall.status 2>/dev/null")
-    value = value and value:gsub("%s+$", "") or ""
-    if value == "" then return translate("服务启动后执行同步") end
-    if value == "skipped" then return translate("未检测到唯一的 PassWall 安装；未写入配置") end
-    if value == "conflict" then return translate("节点 ID 冲突：未覆盖已有节点") end
-    if value == "backup_failed" then return translate("备份失败：拒绝修改") end
-    if value == "rollback" then return translate("校验失败：已回滚") end
-    return value
+local pw_note = s:option(DummyValue, "_passwall_note", translate("PassWall 配置说明"))
+pw_note.rawhtml = false
+function pw_note.cfgvalue(self, section)
+    return translate("请在 PassWall / PassWall 2 中手动新增 SOCKS5 节点。OpenRung 不会读取、创建、修改或切换 PassWall 节点，也不会修改分流规则。")
 end
 
 local network_status = s:option(DummyValue, "_network_status", translate("网络检测摘要"))
