@@ -6,7 +6,7 @@ USE_PROCD=1
 
 PROG=/usr/libexec/openrung-client.bin
 WRAPPER=/usr/bin/openrung-client
-OPENRUNG_PROXY_PORT=44025
+OPENRUNG_PROXY_PORT=44025 # Fixed local listener; the LuCI UI cannot override this port.
 
 start_service() {
     config_load openrung
