@@ -240,20 +240,23 @@ rm -f /root/openrung.config.backup*
 </div>
 
 
-## PassWall 自动适配与网络部署模式
 
-OpenRung 服务启动时会尝试同步一个专用 SOCKS5 节点：
+## PassWall 手动配置与网络部署模式
 
-- PassWall：使用其原生节点结构 `config nodes`、`type 'Socks'`、`address '127.0.0.1'`、`port '44025'`。
-- PassWall 2：使用其节点结构 `type 'Xray'`、`protocol 'socks'`、`transport 'raw'`、`address '127.0.0.1'`、`port '44025'`。
-- 节点固定命名为 `openrung`，备注标识为 `OpenRung (managed)`。若同名节点已存在但不是 OpenRung 管理的节点，程序拒绝覆盖。
-- 自动模式仅在系统只安装 PassWall 或只安装 PassWall 2 时自动选择；两者同时安装时必须在 LuCI 明确选择，避免写错配置文件。
-- 写入前备份原配置到 `/etc/openrung/backups/`；写入后读取 UCI 字段验证。提交或验证失败会恢复备份。若节点已经正确存在，则跳过写入和备份，避免每次启动产生无意义闪存写入。
-- 不自动切换 PassWall 当前节点、不改默认节点、不改分流规则，也不重启 PassWall。创建节点后由用户自行决定是否在 PassWall 中启用。
+OpenRung 不会自动创建、读取、修改或切换 PassWall / PassWall 2 节点，也不会改写其分流规则。请在 PassWall 或 PassWall 2 的节点管理页面手动新增 SOCKS5 节点：
 
-LuCI 的“网络部署模式”提供自动识别、主路由、旁路由三种记录选项，并在服务启动时记录 LAN 地址、WAN 协议和默认路由，状态文件为 `/var/run/openrung-network.status`。
+| 参数 | 值 |
+|---|---|
+| 类型 | SOCKS5 |
+| 地址 | `127.0.0.1` |
+| 端口 | `44025` |
+| 用户名 / 密码 | 默认留空；若你自行启用了认证则填写对应凭据 |
 
-**重要安全边界：** OpenRung SOCKS5 只监听 `127.0.0.1:44025`，供同一台 OpenWrt 上的 PassWall 使用。因此主路由/旁路由模式不会无故添加 TPROXY、REDIRECT、NAT、防火墙放行规则，也不会修改 WAN/LAN 默认网关或其他服务的路由。这里的自动识别是网络诊断，不是对物理拓扑的绝对判断；不满足本机回环代理架构的部署方式不会被自动改写。PassWall 节点同步状态可在 LuCI 页面查看，详细日志使用 `logread -e openrung`。
+OpenRung 的 SOCKS5 监听固定为 `127.0.0.1:44025`，仅供同一台 OpenWrt 上的 PassWall 使用，不向 LAN 暴露。
+
+LuCI 的“网络部署模式”提供自动识别、主路由、旁路由三种选项，并在服务启动时记录 LAN 地址、WAN 协议和默认路由，状态文件为 `/var/run/openrung-network.status`。
+
+**安全边界：** 由于 44025 仅监听本机回环地址，主路由/旁路由选项不会擅自添加 TPROXY、REDIRECT、NAT、防火墙放行规则，也不会修改 WAN/LAN 默认网关或其他服务的路由。这里的自动识别属于网络诊断，不是完整的拓扑自动配置。服务日志可用 `logread -e openrung` 查看。
 
 ## 正式版发布与验收
 
