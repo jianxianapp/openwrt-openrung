@@ -80,7 +80,7 @@ jobs:
           grep -Fq 'luci-app-openrung-openwrt-25.12-SNAPSHOT.apk' install.sh
           grep -Fq 'release: "25.12-SNAPSHOT"' .github/workflows/build-x86_64-sdk-matrix.yml
           grep -Fq 'openwrt-sdk-25.12-SNAPSHOT-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst' .github/workflows/build-x86_64-sdk-matrix.yml
-          grep -Fq '1fca83ebd84e2393931b1b593b58df3a71e4eb38eeb7a89f46c0562885ca010c' .github/workflows/build-x86_64-sdk-matrix.yml
+          grep -Fq '958a01ba18ae565ba3e9f3467fe0bf7c29a610f671d28b6a63e74421997587b4' .github/workflows/build-x86_64-sdk-matrix.yml
           grep -Fq 'openrung-client-openwrt-25.12-SNAPSHOT.apk' .github/workflows/publish-unified-release.yml
           grep -Fq 'gh release create "$RELEASE_TAG"' .github/workflows/publish-unified-release.yml
           grep -Fq -- '--draft' .github/workflows/publish-unified-release.yml
