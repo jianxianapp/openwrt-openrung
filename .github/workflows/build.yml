@@ -61,6 +61,33 @@ jobs:
           echo "OPENRUNG_COMMIT=$COMMIT" >> "$GITHUB_ENV"
           echo "OpenRung commit: $COMMIT"
 
+      - name: Apply Linux direct-WAN socket protection
+        run: |
+          set -eux
+          python3 scripts/patch_openrung_linux_direct.py upstream
+          cd upstream
+          gofmt -w \
+            cmd/client/host.go \
+            cmd/client/headless.go \
+            cmd/client/tui.go \
+            cmd/client/socket_protection_linux.go \
+            cmd/client/socket_protection_other.go \
+            cmd/client/socket_protection_linux_test.go \
+            internal/enginepunch/enginepunch.go \
+            internal/punch/session.go \
+            internal/punch/socket_protection.go \
+            internal/punch/socket_protection_test.go
+
+      - name: Test Linux direct-WAN socket protection
+        working-directory: upstream
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          set -eux
+          go test ./cmd/client ./internal/punch ./internal/enginepunch
+
       - name: Build Linux amd64 client
         working-directory: upstream
         env:
