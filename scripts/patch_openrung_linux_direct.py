@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""Apply the OpenWrt Linux direct-WAN socket protection patch to upstream OpenRung."""
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1] if len(sys.argv) > 1 else "upstream")
+if not (root / "cmd/client/host.go").is_file():
+    raise SystemExit(f"not an OpenRung source tree: {root}")
+
+def replace_once(path, old, new):
+    file = root / path
+    text = file.read_text(encoding="utf-8")
+    count = text.count(old)
+    if count != 1:
+        raise SystemExit(f"{path}: expected exactly one patch anchor, found {count}: {old[:90]!r}")
+    file.write_text(text.replace(old, new), encoding="utf-8")
+
+def write_new(path, content):
+    file = root / path
+    if file.exists():
+        raise SystemExit(f"refusing to overwrite upstream file: {path}")
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(content, encoding="utf-8")
+
+replace_once("cmd/client/host.go",
+'''import (
+	"errors"
+	"runtime"
+	"time"
+''',
+'''import (
+	"context"
+	"errors"
+	"runtime"
+	"time"
+''')
+replace_once("cmd/client/host.go",
+'''	"github.com/openrung/openrung/connectcore/proxyconfig"
+
+	"openrung/internal/clientstate"
+''',
+'''	"github.com/openrung/openrung/connectcore/proxyconfig"
+	"github.com/openrung/openrung/punchcore"
+
+	"openrung/internal/clientstate"
+''')
+replace_once("cmd/client/host.go",
+'''type engineHost struct {
+	engine *connectcore.Engine
+	store  *clientstate.Store // nil when the config directory is unavailable
+}''',
+'''type engineHost struct {
+	engine  *connectcore.Engine
+	store   *clientstate.Store // nil when the config directory is unavailable
+	initErr error              // platform network-protection initialization failure
+}''')
+replace_once("cmd/client/host.go",
+'''	engine.PunchEstablisher = enginepunch.Establish
+	engine.OSProxy = osProxyAdapter{ctrl: proxymode.New()}''',
+'''	engine.PunchEstablisher = func(ctx context.Context, hub punchcore.HubClient, relayID string) (*connectcore.PunchPath, punchcore.PunchResult, error) {
+		return enginepunch.EstablishWithProtector(ctx, hub, relayID, engine.SocketProtector)
+	}
+	host.initErr = configureSocketProtection(engine)
+	engine.OSProxy = osProxyAdapter{ctrl: proxymode.New()}''')
+
+replace_once("cmd/client/headless.go",
+'''	host := newEngineHost(sink, cfg.SingBoxPath, cfg.SingBoxExternal)
+	engine := host.engine''',
+'''	host := newEngineHost(sink, cfg.SingBoxPath, cfg.SingBoxExternal)
+	if host.initErr != nil {
+		return fmt.Errorf("initialize direct-WAN socket protection: %w", host.initErr)
+	}
+	engine := host.engine''')
+
+replace_once("cmd/client/tui.go",
+'''	host := newEngineHost(sink, cfg.SingBoxPath, cfg.SingBoxExternal)
+	engine := host.engine''',
+'''	host := newEngineHost(sink, cfg.SingBoxPath, cfg.SingBoxExternal)
+	if host.initErr != nil {
+		return host.initErr
+	}
+	engine := host.engine''')
+
+replace_once("internal/enginepunch/enginepunch.go",
+'''	"github.com/openrung/openrung/punchcore"
+
+	"openrung/internal/punch"''',
+'''	"github.com/openrung/openrung/punchcore"
+	"github.com/openrung/openrung/wsscore"
+
+	"openrung/internal/punch"''')
+replace_once("internal/enginepunch/enginepunch.go",
+'''func Establish(ctx context.Context, hub punchcore.HubClient, relayID string) (*connectcore.PunchPath, punchcore.PunchResult, error) {
+	dialer := &punch.Dialer{Hub: hub, RelayID: relayID}''',
+'''func Establish(ctx context.Context, hub punchcore.HubClient, relayID string) (*connectcore.PunchPath, punchcore.PunchResult, error) {
+	return EstablishWithProtector(ctx, hub, relayID, nil)
+}
+
+// EstablishWithProtector protects the UDP socket before the first reflector,
+// rendezvous, punch, or QUIC datagram is sent. A refusal fails closed.
+func EstablishWithProtector(ctx context.Context, hub punchcore.HubClient, relayID string, protector wsscore.SocketProtector) (*connectcore.PunchPath, punchcore.PunchResult, error) {
+	dialer := &punch.Dialer{Hub: hub, RelayID: relayID, SocketProtector: protector}''')
+
+replace_once("internal/punch/session.go",
+'''	" github.com/openrung/openrung/punchcore"
+)'''.replace('" github.com','"github.com'),
+'''	"github.com/openrung/openrung/punchcore"
+	"github.com/openrung/openrung/wsscore"
+)''')
+replace_once("internal/punch/session.go",
+'''type Dialer struct {
+	Hub     punchcore.HubClient
+	RelayID string
+	Logger  *slog.Logger
+}''',
+'''type Dialer struct {
+	Hub              punchcore.HubClient
+	RelayID          string
+	Logger           *slog.Logger
+	SocketProtector  wsscore.SocketProtector
+}''')
+replace_once("internal/punch/session.go",
+'''	sock, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+	if err != nil {
+		res.Reason = "socket"
+		return nil, res, err
+	}
+	established := false''',
+'''	sock, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+	if err != nil {
+		res.Reason = "socket"
+		return nil, res, err
+	}
+	if err := protectPacketConn(sock, d.SocketProtector); err != nil {
+		_ = sock.Close()
+		res.Reason = "socket"
+		return nil, res, fmt.Errorf("protect punch UDP socket: %w", err)
+	}
+	established := false''')
+
+write_new("cmd/client/socket_protection_linux.go", r'''//go:build linux
+
+package main
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"strings"
+	"syscall"
+
+	"github.com/openrung/openrung/connectcore"
+)
+
+const linuxSocketMarkOption = 36 // Linux SO_MARK
+const openRungDirectMark = 0xff
+
+type linuxSocketProtector struct {
+	setMark func(fd int, mark int) error
+}
+
+func (p linuxSocketProtector) Protect(fd int32) bool {
+	if fd < 0 {
+		return false
+	}
+	setter := p.setMark
+	if setter == nil {
+		setter = func(fd int, mark int) error {
+			return syscall.SetsockoptInt(fd, syscall.SOL_SOCKET, linuxSocketMarkOption, mark)
+		}
+	}
+	return setter(int(fd), openRungDirectMark) == nil
+}
+
+// configureSocketProtection is called before Engine.Start. No nameserver means
+// no protected resolver, so refusing startup is safer than silently using the
+// libc/platform resolver and leaking DNS through the policy-routed path.
+func configureSocketProtection(engine *connectcore.Engine) error {
+	servers, err := physicalDNSServers(
+		"/tmp/resolv.conf.d/resolv.conf.auto",
+		"/tmp/resolv.conf.d/resolv.conf",
+		"/etc/resolv.conf",
+	)
+	if err != nil {
+		return err
+	}
+	if len(servers) == 0 {
+		return errors.New("no non-loopback physical DNS nameserver found; refusing an unprotected DNS fallback")
+	}
+	engine.SocketProtector = linuxSocketProtector{}
+	engine.SetDNSServers(servers)
+	return nil
+}
+
+func physicalDNSServers(paths ...string) ([]string, error) {
+	seen := make(map[string]bool)
+	var servers []string
+	var readErr error
+	for _, path := range paths {
+		f, err := os.Open(path)
+		if err != nil {
+			if !os.IsNotExist(err) {
+				readErr = errors.Join(readErr, fmt.Errorf("%s: %w", path, err))
+			}
+			continue
+		}
+		scanner := bufio.NewScanner(f)
+		for scanner.Scan() {
+			fields := strings.Fields(strings.SplitN(scanner.Text(), "#", 2)[0])
+			if len(fields) < 2 || fields[0] != "nameserver" {
+				continue
+			}
+			ip := net.ParseIP(fields[1])
+			if ip == nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() {
+				continue
+			}
+			value := ip.String()
+			if !seen[value] {
+				seen[value] = true
+				servers = append(servers, value)
+			}
+		}
+		if err := scanner.Err(); err != nil {
+			readErr = errors.Join(readErr, fmt.Errorf("%s: %w", path, err))
+		}
+		_ = f.Close()
+	}
+	if len(servers) == 0 && readErr != nil {
+		return nil, fmt.Errorf("read physical DNS configuration: %w", readErr)
+	}
+	return servers, nil
+}
+''')
+
+write_new("cmd/client/socket_protection_other.go", r'''//go:build !linux
+
+package main
+
+import "github.com/openrung/openrung/connectcore"
+
+// Other platforms retain their native routing behavior. The OpenWrt package
+// builds Linux, where configureSocketProtection installs SO_MARK protection.
+func configureSocketProtection(_ *connectcore.Engine) error { return nil }
+''')
+
+write_new("cmd/client/socket_protection_linux_test.go", r'''//go:build linux
+
+package main
+
+import (
+	"context"
+	"net"
+	"testing"
+	"time"
+
+	"github.com/miekg/dns"
+	"github.com/openrung/openrung/wsscore"
+)
+
+type recordingProtector struct {
+	calls int
+	fd    int32
+}
+
+func (p *recordingProtector) Protect(fd int32) bool {
+	p.calls++
+	p.fd = fd
+	return true
+}
+
+func TestLinuxSocketProtectorSetsDirectMark(t *testing.T) {
+	called := false
+	p := linuxSocketProtector{setMark: func(fd, mark int) error {
+		called = true
+		if fd != 123 || mark != openRungDirectMark {
+			t.Fatalf("SetSockopt(fd=%d, mark=%#x), want fd=123 mark=0xff", fd, mark)
+		}
+		return nil
+	}}
+	if !p.Protect(123) || !called {
+		t.Fatal("SO_MARK setter was not called successfully")
+	}
+}
+
+func TestProtectedTCPDialCallsProtector(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil { t.Fatal(err) }
+	defer ln.Close()
+	go func() { c, e := ln.Accept(); if e == nil { _ = c.Close() } }()
+	protector := &recordingProtector{}
+	d := net.Dialer{Timeout: time.Second, Control: wsscore.SocketControl(protector)}
+	c, err := d.Dial("tcp", ln.Addr().String())
+	if err != nil { t.Fatal(err) }
+	_ = c.Close()
+	if protector.calls == 0 || protector.fd <= 0 {
+		t.Fatal("TCP socket did not pass through the socket protector")
+	}
+}
+
+func TestProtectedDNSQueryCallsProtector(t *testing.T) {
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil { t.Fatal(err) }
+	defer pc.Close()
+	server := &dns.Server{PacketConn: pc, Handler: dns.HandlerFunc(func(w dns.ResponseWriter, r *dns.Msg) {
+		m := new(dns.Msg)
+		m.SetReply(r)
+		m.Answer = append(m.Answer, &dns.A{Hdr: dns.RR_Header{Name: r.Question[0].Name, Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 30}, A: net.ParseIP("192.0.2.10").To4()})
+		_ = w.WriteMsg(m)
+	})}
+	go func() { _ = server.ActivateAndServe() }()
+	defer server.Shutdown()
+
+	protector := &recordingProtector{}
+	resolver := wsscore.ProtectedResolver(protector, []string{pc.LocalAddr().String()})
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	ips, err := resolver.LookupHost(ctx, "openrung-protection-test.invalid")
+	if err != nil { t.Fatal(err) }
+	if len(ips) == 0 { t.Fatal("protected DNS lookup returned no addresses") }
+	if protector.calls == 0 { t.Fatal("DNS query socket did not pass through the socket protector") }
+}
+''')
+
+write_new("internal/punch/socket_protection.go", r'''package punch
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"syscall"
+
+	"github.com/openrung/openrung/wsscore"
+)
+
+// protectPacketConn marks the already-created UDP socket before the caller can
+// send a reflector, rendezvous, punch, or QUIC packet. It never retries with an
+// unprotected socket.
+func protectPacketConn(packetConn net.PacketConn, protector wsscore.SocketProtector) error {
+	if protector == nil {
+		return nil
+	}
+	sc, ok := packetConn.(syscall.Conn)
+	if !ok {
+		return errors.New("UDP socket does not expose a raw descriptor")
+	}
+	raw, err := sc.SyscallConn()
+	if err != nil {
+		return fmt.Errorf("get UDP socket descriptor: %w", err)
+	}
+	var protectErr error
+	if err := raw.Control(func(fd uintptr) {
+		const maxInt32 = uintptr(1<<31 - 1)
+		if fd > maxInt32 || !protector.Protect(int32(fd)) {
+			protectErr = wsscore.ErrSocketProtectionFailed
+		}
+	}); err != nil {
+		return fmt.Errorf("control UDP socket: %w", err)
+	}
+	if protectErr != nil {
+		return protectErr
+	}
+	return nil
+}
+''')
+
+write_new("internal/punch/socket_protection_test.go", r'''package punch
+
+import (
+	"net"
+	"testing"
+)
+
+type testSocketProtector struct {
+	calls int
+	fd    int32
+	ok    bool
+}
+func (p *testSocketProtector) Protect(fd int32) bool {
+	p.calls++
+	p.fd = fd
+	return p.ok
+}
+
+func TestProtectPacketConnMarksUDPBeforeUse(t *testing.T) {
+	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil { t.Fatal(err) }
+	defer conn.Close()
+	protector := &testSocketProtector{ok: true}
+	if err := protectPacketConn(conn, protector); err != nil { t.Fatal(err) }
+	if protector.calls != 1 || protector.fd <= 0 {
+		t.Fatalf("protector calls=%d fd=%d, want one valid UDP fd", protector.calls, protector.fd)
+	}
+}
+
+func TestProtectPacketConnFailsClosed(t *testing.T) {
+	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil { t.Fatal(err) }
+	defer conn.Close()
+	protector := &testSocketProtector{ok: false}
+	if err := protectPacketConn(conn, protector); err == nil {
+		t.Fatal("expected protection refusal to fail closed")
+	}
+	if protector.calls != 1 { t.Fatalf("protector called %d times, want 1", protector.calls) }
+}
+''')
+
+print("OpenRung Linux direct-WAN socket protection patch applied.")
