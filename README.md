@@ -12,7 +12,7 @@
 
 ## 一键安装（推荐）
 
-适用于已列入本项目支持范围的设备。请使用 root 用户通过 SSH 执行：
+适用于本项目已构建覆盖的 CPU 架构、包管理器和 OpenWrt 稳定分支。安装器按实际系统版本分支自动匹配，不再要求补丁版本号完全一致。请使用 root 用户通过 SSH 执行：
 
 ```sh
 rm -f /tmp/openrung-install.sh
@@ -23,9 +23,9 @@ sh /tmp/openrung-install.sh
 
 **安装器修复说明：** 已修复部分设备 BusyBox `tr` 字符类转换异常导致 `OpenWrt` 被误读为 `OwenWrt` 的问题，统一使用 `awk tolower()`。安装命令通过 `/releases/latest/download/install.sh` 获取最新稳定正式版，不再固定 v1.1.0；请每次重新下载，不要重复使用设备上的旧脚本。
 
-**统一安装入口：** 安装器自动获取 GitHub 最新稳定正式版，再依据设备 CPU 架构、固件 ID/版本/系统描述、ABI 和实际包管理器选择匹配的软件包，并执行 SHA256 校验。所选包或校验资产缺失、校验失败、ABI/包管理器不匹配时会停止，不会强行安装。
+**统一安装入口：** 安装器自动获取 GitHub 最新稳定正式版，再依据设备 CPU 架构、固件 ID/版本/系统描述、ABI 和实际包管理器选择匹配的软件包。官方 OpenWrt x86_64 按稳定分支匹配：23.05.x 使用 23.05 分支 IPK，24.10.x（包括 24.10.3）使用 24.10 分支 IPK，25.12.x 使用 25.12 分支 APK。下载后执行 SHA256 校验；所选资产缺失、校验失败、ABI/包管理器不匹配时会停止，不会强行安装。
 
-**注意：** 通用识别不代表兼容所有 OpenWrt 衍生固件或所有 x86_64/ARM 设备。请以本页列出的构建目标和完整说明为准。
+**兼容边界：** 补丁版本自动适配仅适用于已覆盖的同一稳定分支与相同包格式/ABI；不代表任意历史版本、未来主版本、SNAPSHOT 滚动构建或所有衍生固件都兼容。未知分支仍会安全停止。
 
 ## x86_64 固件包
 
@@ -40,7 +40,7 @@ sh /tmp/openrung-install.sh
 | KWRT x86_64（APK） | `openrung-client-kwrt.apk` | `luci-app-openrung-kwrt.apk` |
 | X-WRT x86_64（APK） | `openrung-client-x-wrt.apk` | `luci-app-openrung-x-wrt.apk` |
 
-以上列出的是当前 Release 的具体构建目标；不要将 IPK 与 APK 混用，也不要把未列出的固件版本视为已验证支持。
+以上列出的是当前 Release 的 SDK 构建基线。安装器对官方 OpenWrt x86_64 按分支进行补丁版本匹配（24.10.3 等 24.10.x 使用 24.10.8 SDK 产物）；不会跨稳定分支或跨 IPK/APK 格式混装。
 
 **兼容性清单：** 已同步机器可读的 [COMPATIBILITY-MANIFEST.json](./COMPATIBILITY-MANIFEST.json) 和[兼容性审计说明](./COMPATIBILITY-AUDIT.md)。本项目采用通用兼容性识别，不要求 Board Name / Model 精确命中白名单；仍会按 CPU 架构、软件包 ABI、包管理器、包格式及 Release 资产选择安装包，并执行 SHA256 校验。兼容清单按构建矩阵整理，不代表每个实体设备型号均已实机验证。
 
@@ -60,7 +60,6 @@ ARM IPK 与 APK 分别使用 `ARM-SHA256SUMS`、`ARM-APK-SHA256SUMS`。安装器
 ```sh
 uci set openrung.main.enabled='1'
 uci set openrung.main.mode='proxy'
-uci set openrung.main.proxy_port='44025'
 uci set openrung.main.passwall_guard='1'
 uci commit openrung
 /etc/init.d/openrung enable
@@ -78,7 +77,7 @@ logread -e openrung | tail -50
 
 - LuCI 页面菜单名称为 **OpenRung**，提供中文配置界面。
 - 默认本地代理监听地址为 `127.0.0.1:44025`，仅绑定回环地址，不向 LAN 暴露无认证代理。
-- 可在 LuCI 页面修改本地监听端口，保存后重启服务生效。
+- 本地监听端口固定为 `44025`，LuCI 不提供修改入口。
 - 节点筛选支持国家代码、Relay ID、Relay Label；全部留空时由官方引擎自动选择。
 - 进程运行或本地端口监听只证明本地服务已启动，不能单独证明远端节点已连接；还需进行实际网络访问测试。
 
