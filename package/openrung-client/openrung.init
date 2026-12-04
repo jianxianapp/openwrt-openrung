@@ -1,36 +1,125 @@
 #!/bin/sh /etc/rc.common
-
 START=95
 STOP=10
 USE_PROCD=1
-
 PROG=/usr/libexec/openrung-client.bin
 WRAPPER=/usr/bin/openrung-client
-OPENRUNG_PROXY_PORT=44025 # Fixed local listener; the LuCI UI cannot override this port.
+OPENRUNG_PROXY_PORT=44025
+OPENRUNG_NODE_ID=openrung
+OPENRUNG_NODE_REMARK="OpenRung (managed)"
+
+detect_passwall() {
+    config_load openrung
+    config_get selected main passwall_service auto
+    case "$selected" in
+        passwall|passwall2)
+            [ -f "/etc/config/$selected" ] || { logger -t openrung "$selected is not installed"; return 1; }
+            echo "$selected"; return 0 ;;
+        auto)
+            [ -f /etc/config/passwall ] && p1=1 || p1=0
+            [ -f /etc/config/passwall2 ] && p2=1 || p2=0
+            if [ "$p1" -eq 1 ] && [ "$p2" -eq 1 ]; then
+                logger -t openrung "Both PassWall variants found; choose one explicitly in LuCI"; return 1
+            elif [ "$p2" -eq 1 ]; then echo passwall2; return 0
+            elif [ "$p1" -eq 1 ]; then echo passwall; return 0
+            fi
+            logger -t openrung "PassWall not installed; local SOCKS5 remains available"; return 1 ;;
+        *) logger -t openrung "Invalid PassWall selection: $selected"; return 1 ;;
+    esac
+}
+
+sync_passwall_node() {
+    local service cfg backup existing remarks node_type
+    service="$(detect_passwall)" || { echo skipped > /var/run/openrung-passwall.status; return 0; }
+    cfg="$service"
+    existing="$(uci -q show "$cfg.$OPENRUNG_NODE_ID" 2>/dev/null)"
+    if [ -n "$existing" ]; then
+        remarks="$(uci -q get "$cfg.$OPENRUNG_NODE_ID.remarks")"
+        if [ "$remarks" != "$OPENRUNG_NODE_REMARK" ]; then
+            logger -t openrung "UCI section $cfg.$OPENRUNG_NODE_ID belongs to another app; refusing overwrite"
+            echo conflict > /var/run/openrung-passwall.status; return 1
+        fi
+    fi
+    mkdir -p /etc/openrung/backups /var/run
+    backup="/etc/openrung/backups/$cfg.$(date +%s).uci"
+    cp -p "/etc/config/$cfg" "$backup" || { echo backup_failed > /var/run/openrung-passwall.status; return 1; }
+
+    uci -q set "$cfg.$OPENRUNG_NODE_ID=nodes" || return 1
+    uci -q set "$cfg.$OPENRUNG_NODE_ID.remarks=$OPENRUNG_NODE_REMARK" || return 1
+    uci -q set "$cfg.$OPENRUNG_NODE_ID.address=127.0.0.1" || return 1
+    uci -q set "$cfg.$OPENRUNG_NODE_ID.port=44025" || return 1
+    if [ "$service" = passwall2 ]; then
+        # PassWall2 default schema: type=Xray, protocol=socks, transport=raw.
+        uci -q set "$cfg.$OPENRUNG_NODE_ID.type=Xray" || return 1
+        uci -q set "$cfg.$OPENRUNG_NODE_ID.protocol=socks" || return 1
+        uci -q set "$cfg.$OPENRUNG_NODE_ID.transport=raw" || return 1
+        uci -q set "$cfg.$OPENRUNG_NODE_ID.tls=0" || return 1
+    else
+        # PassWall legacy native SOCKS node schema.
+        uci -q set "$cfg.$OPENRUNG_NODE_ID.type=Socks" || return 1
+        uci -q delete "$cfg.$OPENRUNG_NODE_ID.protocol" 2>/dev/null
+        uci -q delete "$cfg.$OPENRUNG_NODE_ID.transport" 2>/dev/null
+        uci -q delete "$cfg.$OPENRUNG_NODE_ID.tls" 2>/dev/null
+    fi
+
+    if ! uci -q commit "$cfg"; then
+        cp -p "$backup" "/etc/config/$cfg"; uci -q revert "$cfg"
+        logger -t openrung "Commit failed; restored $backup"
+        echo rollback > /var/run/openrung-passwall.status; return 1
+    fi
+
+    node_type="$(uci -q get "$cfg.$OPENRUNG_NODE_ID.type")"
+    if [ "$service" = passwall2 ]; then
+        [ "$node_type" = Xray ] &&
+        [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.protocol")" = socks ] &&
+        [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.address")" = 127.0.0.1 ] &&
+        [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.port")" = 44025 ] || {
+            cp -p "$backup" "/etc/config/$cfg"; uci -q revert "$cfg"
+            echo rollback > /var/run/openrung-passwall.status; return 1
+        }
+    else
+        [ "$node_type" = Socks ] &&
+        [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.address")" = 127.0.0.1 ] &&
+        [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.port")" = 44025 ] || {
+            cp -p "$backup" "/etc/config/$cfg"; uci -q revert "$cfg"
+            echo rollback > /var/run/openrung-passwall.status; return 1
+        }
+    fi
+    echo "$service:node-ready" > /var/run/openrung-passwall.status
+    logger -t openrung "Dedicated $service SOCKS5 node synced: 127.0.0.1:44025; active node and routing rules unchanged"
+}
+
+network_mode_status() {
+    config_load openrung
+    config_get mode main deployment_mode auto
+    case "$mode" in auto|main_router|bypass_router) ;; *) mode=auto ;; esac
+    local lan_ip wan_proto default_route
+    lan_ip="$(uci -q get network.lan.ipaddr)"
+    wan_proto="$(uci -q get network.wan.proto)"
+    default_route="$(ip -4 route show default 2>/dev/null | head -n 1)"
+    mkdir -p /var/run
+    {
+        echo "mode=$mode"
+        echo "lan_ip=\${lan_ip:-unknown}"
+        echo "wan_proto=\${wan_proto:-unknown}"
+        echo "default_route=\${default_route:-unknown}"
+        echo "socks5=127.0.0.1:44025"
+        echo "firewall=unchanged"
+    } > /var/run/openrung-network.status
+    logger -t openrung "Deployment mode=$mode; LAN=\${lan_ip:-unknown}; WAN=\${wan_proto:-unknown}; route=\${default_route:-unknown}; no firewall/NAT/default-route changes"
+}
 
 start_service() {
     config_load openrung
     config_get_bool enabled main enabled 1
-    [ "$enabled" -eq 1 ] || {
-        logger -t openrung "Service disabled in /etc/config/openrung"
-        return 0
-    }
-
+    [ "$enabled" -eq 1 ] || { logger -t openrung "Service disabled"; return 0; }
     config_get mode main mode proxy
-    [ "$mode" = "proxy" ] || {
-        logger -t openrung "Unsupported mode '$mode'; this build supports proxy mode only"
-        return 1
-    }
+    [ "$mode" = proxy ] || { logger -t openrung "Unsupported client mode: $mode"; return 1; }
+    [ -x "$PROG" ] || { logger -t openrung "Client binary missing: $PROG"; return 1; }
+    [ -x "$WRAPPER" ] || { logger -t openrung "Client wrapper missing: $WRAPPER"; return 1; }
 
-    [ -x "$PROG" ] || {
-        logger -t openrung "Client binary missing: $PROG"
-        return 1
-    }
-    [ -x "$WRAPPER" ] || {
-        logger -t openrung "Client wrapper missing: $WRAPPER"
-        return 1
-    }
-
+    network_mode_status
+    sync_passwall_node || logger -t openrung "PassWall node sync failed; local proxy startup continues"
     config_get relay_id main relay_id
     config_get relay_country main relay_country
     config_get relay_label main relay_label
@@ -46,20 +135,10 @@ start_service() {
     procd_set_param stdout 1
     procd_set_param stderr 1
     procd_close_instance
-
-    logger -t openrung "procd instance registered; local proxy target 127.0.0.1:$OPENRUNG_PROXY_PORT"
+    logger -t openrung "SOCKS5 endpoint is fixed at 127.0.0.1:$OPENRUNG_PROXY_PORT"
 }
-
-service_triggers() {
-    procd_add_reload_trigger openrung
-}
-
-reload_service() {
-    stop
-    start
-}
-
+service_triggers() { procd_add_reload_trigger openrung; }
+reload_service() { stop; start; }
 service_running() {
-    ubus call service list '{"name":"openrung"}' 2>/dev/null |
-        grep -q '"pid"[[:space:]]*:[[:space:]]*[0-9]'
+    ubus call service list '{"name":"openrung"}' 2>/dev/null | grep -q '"pid"[[:space:]]*:[[:space:]]*[0-9]'
 }
