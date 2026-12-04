@@ -40,23 +40,53 @@ sync_passwall_node() {
             echo conflict > /var/run/openrung-passwall.status; return 1
         fi
     fi
+    # Avoid flash writes on every reboot when the managed node is already correct.
+    if [ "$service" = passwall2 ]; then
+        if [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.remarks")" = "$OPENRUNG_NODE_REMARK" ] &&
+           [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.type")" = Xray ] &&
+           [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.protocol")" = socks ] &&
+           [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.address")" = 127.0.0.1 ] &&
+           [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.port")" = 44025 ] &&
+           [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.transport")" = raw ] &&
+           [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.tls")" = 0 ]; then
+            echo "$service:node-ready" > /var/run/openrung-passwall.status
+            return 0
+        fi
+    else
+        if [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.remarks")" = "$OPENRUNG_NODE_REMARK" ] &&
+           [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.type")" = Socks ] &&
+           [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.address")" = 127.0.0.1 ] &&
+           [ "$(uci -q get "$cfg.$OPENRUNG_NODE_ID.port")" = 44025 ]; then
+            echo "$service:node-ready" > /var/run/openrung-passwall.status
+            return 0
+        fi
+    fi
+
     mkdir -p /etc/openrung/backups /var/run
     backup="/etc/openrung/backups/$cfg.$(date +%s).uci"
     cp -p "/etc/config/$cfg" "$backup" || { echo backup_failed > /var/run/openrung-passwall.status; return 1; }
 
-    uci -q set "$cfg.$OPENRUNG_NODE_ID=nodes" || return 1
-    uci -q set "$cfg.$OPENRUNG_NODE_ID.remarks=$OPENRUNG_NODE_REMARK" || return 1
-    uci -q set "$cfg.$OPENRUNG_NODE_ID.address=127.0.0.1" || return 1
-    uci -q set "$cfg.$OPENRUNG_NODE_ID.port=44025" || return 1
+    uci_fail_restore() {
+        cp -p "$backup" "/etc/config/$cfg"
+        uci -q revert "$cfg"
+        logger -t openrung "PassWall UCI update failed; restored backup $backup"
+        echo rollback > /var/run/openrung-passwall.status
+        return 1
+    }
+
+    uci -q set "$cfg.$OPENRUNG_NODE_ID=nodes" || { uci_fail_restore; return 1; }
+    uci -q set "$cfg.$OPENRUNG_NODE_ID.remarks=$OPENRUNG_NODE_REMARK" || { uci_fail_restore; return 1; }
+    uci -q set "$cfg.$OPENRUNG_NODE_ID.address=127.0.0.1" || { uci_fail_restore; return 1; }
+    uci -q set "$cfg.$OPENRUNG_NODE_ID.port=44025" || { uci_fail_restore; return 1; }
     if [ "$service" = passwall2 ]; then
         # PassWall2 default schema: type=Xray, protocol=socks, transport=raw.
-        uci -q set "$cfg.$OPENRUNG_NODE_ID.type=Xray" || return 1
-        uci -q set "$cfg.$OPENRUNG_NODE_ID.protocol=socks" || return 1
-        uci -q set "$cfg.$OPENRUNG_NODE_ID.transport=raw" || return 1
-        uci -q set "$cfg.$OPENRUNG_NODE_ID.tls=0" || return 1
+        uci -q set "$cfg.$OPENRUNG_NODE_ID.type=Xray" || { uci_fail_restore; return 1; }
+        uci -q set "$cfg.$OPENRUNG_NODE_ID.protocol=socks" || { uci_fail_restore; return 1; }
+        uci -q set "$cfg.$OPENRUNG_NODE_ID.transport=raw" || { uci_fail_restore; return 1; }
+        uci -q set "$cfg.$OPENRUNG_NODE_ID.tls=0" || { uci_fail_restore; return 1; }
     else
         # PassWall legacy native SOCKS node schema.
-        uci -q set "$cfg.$OPENRUNG_NODE_ID.type=Socks" || return 1
+        uci -q set "$cfg.$OPENRUNG_NODE_ID.type=Socks" || { uci_fail_restore; return 1; }
         uci -q delete "$cfg.$OPENRUNG_NODE_ID.protocol" 2>/dev/null
         uci -q delete "$cfg.$OPENRUNG_NODE_ID.transport" 2>/dev/null
         uci -q delete "$cfg.$OPENRUNG_NODE_ID.tls" 2>/dev/null
