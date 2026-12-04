@@ -19,7 +19,7 @@ deployment:value("main_router", translate("主路由模式"))
 deployment:value("bypass_router", translate("旁路由模式"))
 deployment.default = "auto"
 deployment.rmempty = false
-deployment.description = translate("记录部署模式并检测 LAN/WAN/默认路由。44025 只供本机 PassWall 连接，因此不会擅自添加 TPROXY、NAT、修改默认网关或覆盖现有规则。")
+deployment.description = translate("记录部署模式并检测 LAN/WAN/默认路由。44025 只供本机 PassWall 连接；OpenRung 自身上游连接使用 Linux SO_MARK=0xff 防止代理回环，不暂停 PassWall，也不改写其分流规则。")
 
 local country = s:option(Value, "relay_country", translate("节点国家代码"))
 country.placeholder = "DE"
@@ -57,7 +57,7 @@ end
 local pw_note = s:option(DummyValue, "_passwall_note", translate("PassWall 配置说明"))
 pw_note.rawhtml = false
 function pw_note.cfgvalue(self, section)
-    return translate("请在 PassWall / PassWall 2 中手动新增 SOCKS5 节点。OpenRung 不会读取、创建、修改或切换 PassWall 节点，也不会修改分流规则。")
+    return translate("请在 PassWall / PassWall 2 中手动新增 SOCKS5 节点。OpenRung 上游 TCP、DNS、UDP/QUIC 套接字使用 SO_MARK=0xff 绕过本机透明代理，避免回环；不会暂停 PassWall，也不会读取、创建、修改或切换节点或分流规则。")
 end
 
 local network_status = s:option(DummyValue, "_network_status", translate("网络检测摘要"))
