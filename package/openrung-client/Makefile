@@ -33,6 +33,9 @@ endef
 define Package/openrung-client/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
+# Remove the obsolete user-configurable listener port from upgrades.
+uci -q delete openrung.main.proxy_port
+uci -q commit openrung
 if [ -x /etc/init.d/openrung ]; then
   /etc/init.d/openrung enable
   if [ "$$(uci -q get openrung.main.enabled)" = "1" ]; then
