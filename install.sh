@@ -194,7 +194,8 @@ for cmd in sha256sum uci sed awk grep; do
 done
 
 if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
-  # Universal x86_64 detection: combine OpenWrt release variables, os-release,
+  # Release-branch adaptive installer; user-facing commands are documented in README.md and 七固件安装使用说明.md.
+# Universal x86_64 detection: combine OpenWrt release variables, os-release,
   # package manager and ABI. Never select a package solely from CPU architecture.
   # Confirm the package ABI using the active package manager, not CPU name alone.
   if [ "$PM" = "apk" ]; then
