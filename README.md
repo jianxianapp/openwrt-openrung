@@ -43,7 +43,7 @@ sh /tmp/openrung-install.sh
 | 固件目标 | 核心客户端 | LuCI 管理界面 |
 |---|---|---|
 | OpenWrt 23.05.6（IPK） | `openrung-client-openwrt-23.05.6.ipk` | `luci-app-openrung-openwrt-23.05.6.ipk` |
-| OpenWrt 24.10.8（IPK） | `openrung-client-openwrt-24.10.8.ipk` | `luci-app-openrung-openwrt-24.10.8.ipk` |
+| OpenWrt 24.10.x（24.10.8 构建基线，IPK） | `openrung-client-openwrt-24.10.8.ipk` | `luci-app-openrung-openwrt-24.10.8.ipk` |
 | OpenWrt 25.12.6（APK） | `openrung-client-openwrt-25.12.6.apk` | `luci-app-openrung-openwrt-25.12.6.apk` |
 | ImmortalWrt 25.12.2（APK） | `openrung-client-immortalwrt-25.12.2.apk` | `luci-app-openrung-immortalwrt-25.12.2.apk` |
 | LEDE x86_64（IPK） | `openrung-client-lede.ipk` | `luci-app-openrung-lede.ipk` |
