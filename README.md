@@ -71,7 +71,6 @@ ARM IPK 与 APK 分别使用 `ARM-SHA256SUMS`、`ARM-APK-SHA256SUMS`。安装器
 ```sh
 uci set openrung.main.enabled='1'
 uci set openrung.main.mode='proxy'
-uci set openrung.main.passwall_guard='1'
 uci commit openrung
 /etc/init.d/openrung enable
 /etc/init.d/openrung restart
@@ -208,7 +207,8 @@ rm -f /root/openrung.config.backup*
 - 使用 procd 管理后台服务并配置开机启动和进程异常重启。
 - 默认使用无 TUN 的本地代理模式。
 - LuCI 状态检查实际 TCP 监听地址/端口，并区分进程状态与监听状态。
-- PassWall 联动检查会在检测前后恢复原有运行状态。
+- OpenRung 上游 TCP、DNS、UDP/QUIC 套接字使用 Linux `SO_MARK=0xff` 标记，供 PassWall / PassWall 2 的本机代理绕过规则识别，避免 OpenRung 上游连接再次进入 PassWall 形成代理回环。
+- OpenRung 节点检查不再停止或重启 PassWall；PassWall 可持续运行并使用 OpenRung 的本地 SOCKS5 节点。
 - 每次构建记录打包仓库与上游源码的精确 commit，并随包提供 `SOURCE-INFO.txt`、许可证及第三方声明文件。
 
 ## 运行验收清单
@@ -243,7 +243,7 @@ rm -f /root/openrung.config.backup*
 
 ## PassWall 手动配置与网络部署模式
 
-OpenRung 不会自动创建、读取、修改或切换 PassWall / PassWall 2 节点，也不会改写其分流规则。请在 PassWall 或 PassWall 2 的节点管理页面手动新增 SOCKS5 节点：
+OpenRung 作为本地 SOCKS5 代理提供端，供 PassWall / PassWall 2 作为上游节点使用。请在 PassWall 或 PassWall 2 的节点管理页面手动新增 SOCKS5 节点：
 
 | 参数 | 值 |
 |---|---|
@@ -252,9 +252,11 @@ OpenRung 不会自动创建、读取、修改或切换 PassWall / PassWall 2 节
 | 端口 | `44025` |
 | 用户名 / 密码 | 默认留空；若你自行启用了认证则填写对应凭据 |
 
-OpenRung 的 SOCKS5 监听固定为 `127.0.0.1:44025`，仅供同一台 OpenWrt 上的 PassWall 使用，不向 LAN 暴露。
+OpenRung 的 SOCKS5 监听固定为 `127.0.0.1:44025`，仅供同一台 OpenWrt 上的 PassWall 使用，不向 LAN 暴露。OpenRung 自己连接远端 Relay 的流量通过 `SO_MARK=0xff` 走本机代理绕过路径，防止 PassWall 再次接管 OpenRung 的上游连接；PassWall 保持运行，国内直连、国外代理等分流仍由 PassWall 原有规则决定。
 
 LuCI 的“网络部署模式”提供自动识别、主路由、旁路由三种选项，并在服务启动时记录 LAN 地址、WAN 协议和默认路由，状态文件为 `/var/run/openrung-network.status`。
+
+**代理回环保护说明：** 客户端在 Linux 上为 TCP、DNS 和 UDP/QUIC 套接字设置 `SO_MARK=0xff`。PassWall / PassWall 2 的本机代理绕过规则应保留对该标记的放行处理。该机制不创建 PassWall 节点、不修改分流规则，也不暂停 PassWall。若设备另有 mwan3 等程序改写 socket mark，仍需在设备上实测确认标记没有被覆盖。
 
 **安全边界：** 由于 44025 仅监听本机回环地址，主路由/旁路由选项不会擅自添加 TPROXY、REDIRECT、NAT、防火墙放行规则，也不会修改 WAN/LAN 默认网关或其他服务的路由。这里的自动识别属于网络诊断，不是完整的拓扑自动配置。服务日志可用 `logread -e openrung` 查看。
 
