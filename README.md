@@ -21,7 +21,25 @@ chmod 755 /tmp/openrung-install.sh
 sh /tmp/openrung-install.sh
 ```
 
-**安装器修复说明：** 已修复部分设备 BusyBox `tr` 字符类转换异常导致 `OpenWrt` 被误读为 `OwenWrt` 的问题，统一使用 `awk tolower()`。安装命令通过 `/releases/latest/download/install.sh` 获取最新稳定正式版，不再固定 v1.1.0；请每次重新下载，不要重复使用设备上的旧脚本。
+**正式版安装命令：** 从 GitHub 最新已发布的稳定 Release 下载安装器；正式版发布后，此命令会自动获取新版脚本和对应软件包。每次安装或升级前请重新下载，不要重复使用设备上的旧脚本。
+
+```sh
+rm -f /tmp/openrung-install.sh
+wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/latest/download/install.sh
+chmod 755 /tmp/openrung-install.sh
+sh /tmp/openrung-install.sh
+```
+
+**测试最新主分支安装器（新版正式版发布前使用）：** 如果需要提前测试刚提交的自适应安装逻辑，可从 main 分支下载脚本：
+
+```sh
+rm -f /tmp/openrung-install.sh
+wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh
+chmod 755 /tmp/openrung-install.sh
+sh /tmp/openrung-install.sh
+```
+
+注意：主分支测试命令只更新安装器脚本；脚本安装的软件包仍从 GitHub 最新**已发布的稳定 Release** 下载。新构建资产尚未进入正式 Release 前，不能把主分支脚本视为新版本软件包已经发布。请勿从 Draft Release 下载正式安装包。
 
 **统一安装入口：** 安装器自动获取 GitHub 最新稳定正式版，再依据设备 CPU 架构、固件 ID/版本/系统描述、ABI 和实际包管理器选择匹配的软件包。官方 OpenWrt x86_64 按稳定分支匹配：23.05.x 使用 23.05 分支 IPK，24.10.x（包括 24.10.3）使用 24.10 分支 IPK，25.12.x 使用 25.12 分支 APK。下载后执行 SHA256 校验；所选资产缺失、校验失败、ABI/包管理器不匹配时会停止，不会强行安装。
 
@@ -205,7 +223,7 @@ rm -f /root/openrung.config.backup*
 1. LuCI 状态栏显示实际监听地址和端口。
 2. `ubus call service list '{"name":"openrung"}'` 显示服务实例正在运行。
 3. `ss -lntp` 或 `netstat -lntp` 显示配置端口正在监听。
-4. 修改端口后，旧端口停止监听，新端口开始监听。
+4. 本地代理固定监听 `127.0.0.1:44025`，LuCI 不提供修改入口。
 5. 重启路由器后服务能够自动启动。
 6. 使用本地代理完成实际网络访问，确认远端连接可用。
 
@@ -213,7 +231,7 @@ rm -f /root/openrung.config.backup*
 
 ## 相关链接
 
-- [v1.1.0 正式版下载](https://github.com/mengxianbo/openwrt-openrung/releases/latest)
+- [最新稳定正式版下载](https://github.com/mengxianbo/openwrt-openrung/releases/latest)
 - [七固件完整安装与卸载说明](./七固件安装使用说明.md)
 - [GitHub Actions 构建记录](https://github.com/mengxianbo/openwrt-openrung/actions)
 - [问题反馈](https://github.com/mengxianbo/openwrt-openrung/issues)
@@ -233,4 +251,4 @@ rm -f /root/openrung.config.backup*
 
 正式版发布工作流为 `.github/workflows/publish-unified-release.yml`，只在 GitHub Actions 手动触发。它会检查同一 main 提交的 x86_64 SDK、ARM IPK、ARM APK 三组构建均成功，再组装资产、核对兼容清单、重新生成并验证三份 SHA256 清单，最后创建独立的 Draft Release。默认新标签为 `openrung-x86_64-universal-v1.2.0`，可在触发时指定其他未使用的版本标签。
 
-**该工作流只创建草稿，不会自动发布，也不会修改 v1.1.0。** 完成实际 OpenWrt/iStoreOS 设备的安装、升级、卸载验证并审核草稿资产后，再由维护者在 GitHub Releases 页面点击 Publish release。CI 构建通过不等于实体设备实测通过。
+**该工作流只创建草稿，不会自动发布，也不会覆盖已有正式版。** 完成实际 OpenWrt/iStoreOS 设备的安装、升级、卸载验证并审核草稿资产后，再由维护者在 GitHub Releases 页面点击 Publish release。CI 构建通过不等于实体设备实测通过。
