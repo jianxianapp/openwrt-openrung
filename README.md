@@ -240,6 +240,21 @@ rm -f /root/openrung.config.backup*
 </div>
 
 
+## PassWall 自动适配与网络部署模式
+
+OpenRung 服务启动时会尝试同步一个专用 SOCKS5 节点：
+
+- PassWall：使用其原生节点结构 `config nodes`、`type 'Socks'`、`address '127.0.0.1'`、`port '44025'`。
+- PassWall 2：使用其节点结构 `type 'Xray'`、`protocol 'socks'`、`transport 'raw'`、`address '127.0.0.1'`、`port '44025'`。
+- 节点固定命名为 `openrung`，备注标识为 `OpenRung (managed)`。若同名节点已存在但不是 OpenRung 管理的节点，程序拒绝覆盖。
+- 自动模式仅在系统只安装 PassWall 或只安装 PassWall 2 时自动选择；两者同时安装时必须在 LuCI 明确选择，避免写错配置文件。
+- 写入前备份原配置到 `/etc/openrung/backups/`；写入后读取 UCI 字段验证。提交或验证失败会恢复备份。若节点已经正确存在，则跳过写入和备份，避免每次启动产生无意义闪存写入。
+- 不自动切换 PassWall 当前节点、不改默认节点、不改分流规则，也不重启 PassWall。创建节点后由用户自行决定是否在 PassWall 中启用。
+
+LuCI 的“网络部署模式”提供自动识别、主路由、旁路由三种记录选项，并在服务启动时记录 LAN 地址、WAN 协议和默认路由，状态文件为 `/var/run/openrung-network.status`。
+
+**重要安全边界：** OpenRung SOCKS5 只监听 `127.0.0.1:44025`，供同一台 OpenWrt 上的 PassWall 使用。因此主路由/旁路由模式不会无故添加 TPROXY、REDIRECT、NAT、防火墙放行规则，也不会修改 WAN/LAN 默认网关或其他服务的路由。这里的自动识别是网络诊断，不是对物理拓扑的绝对判断；不满足本机回环代理架构的部署方式不会被自动改写。PassWall 节点同步状态可在 LuCI 页面查看，详细日志使用 `logread -e openrung`。
+
 ## 正式版发布与验收
 
 正式版发布工作流为 `.github/workflows/publish-unified-release.yml`，只在 GitHub Actions 手动触发。它会检查同一 main 提交的 x86_64 SDK、ARM IPK、ARM APK 三组构建均成功，再组装资产、核对兼容清单、重新生成并验证三份 SHA256 清单，最后创建独立的 Draft Release。默认新标签为 `openrung-x86_64-universal-v1.2.0`，可在触发时指定其他未使用的版本标签。
