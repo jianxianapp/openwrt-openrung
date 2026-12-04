@@ -240,15 +240,17 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
   if [ -z "$FW" ]; then
     case "$OS_ID" in
       openwrt)
+        # 按 OpenWrt 稳定分支选择同分支 SDK 构建包，而不是锁死补丁版本。
+        # 例如 24.10.3 使用 24.10 分支 SDK 构建的 IPK；包 ABI/包管理器仍须严格匹配。
         case "$PM:$RELEASE" in
-          apk:25.12.6*) FW="openwrt-25.12.6" ;;
-          opkg:24.10.8*) FW="openwrt-24.10.8" ;;
-          opkg:23.05.6*) FW="openwrt-23.05.6" ;;
+          apk:25.12.*) FW="openwrt-25.12.6" ;;
           apk:25.12-SNAPSHOT*) FW="openwrt-25.12-snapshot" ;;
+          opkg:24.10.*) FW="openwrt-24.10.8" ;;
+          opkg:23.05.*) FW="openwrt-23.05.6" ;;
           apk:SNAPSHOT*)
             die "已识别为 OpenWrt SNAPSHOT，但版本标识不完整；请确认 DISTRIB_RELEASE 后再安装。" ;;
           *)
-            die "已识别为官方 OpenWrt，但版本 $RELEASE / 包管理器 $PM 不在当前正式版已构建兼容范围内。" ;;
+            die "已识别为官方 OpenWrt，但版本 $RELEASE / 包管理器 $PM 尚无同分支构建包；为避免 ABI/依赖不兼容，已停止安装。" ;;
         esac
         ;;
       istoreos|i-store-os) FW="istoreos" ;;
@@ -376,7 +378,6 @@ fi
 
 uci set openrung.main.enabled='1'
 uci set openrung.main.mode='proxy'
-uci set openrung.main.proxy_port="$PORT"
 uci set openrung.main.passwall_guard='1'
 uci commit openrung
 
