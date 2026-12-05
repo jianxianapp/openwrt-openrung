@@ -43,17 +43,15 @@ jobs:
       - name: Validate manifest JSON
         run: python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
 
-      - name: Verify dynamic latest-release resolution
+      - name: Verify pinned eight-firmware v1.1.0 release resolution
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'releases/latest' install.sh
-          grep -Fq 'API_URL="https://api.github.com/repos/${REPO}/releases/latest"' install.sh
-          grep -Fq 'TAG="$RELEASE_TAG"' install.sh
-          if grep -Fq 'TAG="openrung-x86_64-universal-v1.1.0"' install.sh; then
-            echo "Installer still pins v1.1.0" >&2
-            exit 1
-          fi
+          grep -Fq 'DEFAULT_TAG="openrung-x86_64-universal-v1.1.0"' install.sh
+          grep -Fq 'releases/tags/${DEFAULT_TAG}' install.sh
+          grep -Fq '[ "$RELEASE_TAG" = "$DEFAULT_TAG" ]' install.sh
+          grep -Fq '八固件统一正式版' README.md
+          grep -Fq 'v1.1.0' README.md
           grep -Fq 'PRERELEASE' install.sh
           grep -Fq 'DRAFT' install.sh
 
@@ -94,12 +92,9 @@ jobs:
             grep -Fq 'release.get("draft") is not True' "$workflow"
           done
           test ! -e .github/workflows/update-unified-release.yml
-          if grep -Fq '/releases/download/openrung-x86_64-universal-v1.1.0/' README.md 七固件安装使用说明.md; then
-            echo "Chinese documentation still pins package downloads to v1.1.0" >&2
-            exit 1
-          fi
-          grep -Fq '/releases/latest/download/install.sh' README.md
-          grep -Fq '/releases/latest/download/install.sh' 七固件安装使用说明.md
+          grep -Fq '/releases/tag/openrung-x86_64-universal-v1.1.0' README.md
+          grep -Fq '/releases/tag/openrung-x86_64-universal-v1.1.0' 七固件安装使用说明.md
+          grep -Fq 'raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh' README.md
           grep -Fq 'workflow_dispatch:' .github/workflows/publish-unified-release.yml
           grep -Fq 'gh release create "$RELEASE_TAG"' .github/workflows/publish-unified-release.yml
           # The x86_64 release workflow publishes ten standalone IPK/APK files.
