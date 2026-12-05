@@ -347,7 +347,7 @@ say "LuCI 包：$LUCI"
 
 mkdir -p "$WORK"
 cd "$WORK"
-rm -f "$CLIENT" "$LUCI" SHA256SUMS ARM-SHA256SUMS ARM-APK-SHA256SUMS selected.sha256
+rm -f "$CLIENT" "$LUCI" SHA256SUMS ARM-SHA256SUMS ARM-APK-SHA256SUMS selected.sha256 *.zip
 
 fetch() {
   file="$1"
@@ -356,27 +356,61 @@ fetch() {
 }
 
 fetch "$CHECKSUMS"
-fetch "$CLIENT"
-fetch "$LUCI"
 
-# 从统一清单中只抽取当前两份安装包，避免因未下载其他固件包而误报校验失败。
-awk -v a="$CLIENT" -v b="$LUCI" '
-  {
-    name = $2
-    sub(/^\*/, "", name)
-    sub(/^\.\//, "", name)
-    if (name == a || name == b) {
-      print
-      found[name] = 1
+if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
+  # x86_64 Release publishes one ZIP bundle per firmware, not loose IPK/APK files.
+  case "$FW" in
+    openwrt-23.05.6) BUNDLE="openrung-openwrt-23.05.6-x86_64-bundle.zip" ;;
+    openwrt-24.10.8) BUNDLE="openrung-openwrt-24.10.8-x86_64-bundle.zip" ;;
+    openwrt-25.12.6) BUNDLE="openrung-openwrt-25.12.6-x86_64-bundle.zip" ;;
+    openwrt-25.12-snapshot) BUNDLE="openrung-openwrt-25.12-SNAPSHOT-x86_64-bundle.zip" ;;
+    immortalwrt-25.12.2) BUNDLE="openrung-immortalwrt-25.12.2-x86_64-bundle.zip" ;;
+    *) die "当前 x86_64 固件没有对应的 ZIP 整包：$FW" ;;
+  esac
+
+  fetch "$BUNDLE"
+  awk -v a="$BUNDLE" '
+    {
+      name = $2
+      sub(/^\*/, "", name)
+      sub(/^\.\//, "", name)
+      if (name == a) { print; found=1 }
     }
-  }
-  END {
-    if (!found[a] || !found[b]) exit 2
-  }
-' "$CHECKSUMS" > selected.sha256 || die "SHA256SUMS 中缺少当前固件对应的校验记录。"
+    END { if (!found) exit 2 }
+  ' "$CHECKSUMS" > selected.sha256 || die "SHA256SUMS 中没有当前 ZIP 的校验记录。"
 
-say "校验安装包 SHA256"
-sha256sum -c selected.sha256 || die "SHA256 校验失败，已停止安装。"
+  say "校验 ZIP 整包 SHA256"
+  sha256sum -c selected.sha256 || die "ZIP SHA256 校验失败，已停止安装。"
+
+  if command -v unzip >/dev/null 2>&1; then
+    UNZIP="unzip"
+  elif busybox --list 2>/dev/null | grep -qx unzip; then
+    UNZIP="busybox unzip"
+  else
+    die "系统缺少 unzip。请先安装 unzip（opkg update && opkg install unzip，或 apk add unzip），然后重新运行安装器。"
+  fi
+  say "解压固件专用 ZIP：$BUNDLE"
+  $UNZIP -o "$BUNDLE" "$CLIENT" "$LUCI" >/dev/null || die "ZIP 解压失败，或压缩包内缺少所需软件包。"
+  [ -s "$CLIENT" ] && [ -s "$LUCI" ] || die "ZIP 中未找到匹配的核心包和 LuCI 包。"
+else
+  # ARM Release variants use standalone packages and their architecture-specific manifests.
+  fetch "$CLIENT"
+  fetch "$LUCI"
+  awk -v a="$CLIENT" -v b="$LUCI" '
+    {
+      name = $2
+      sub(/^\*/, "", name)
+      sub(/^\.\//, "", name)
+      if (name == a || name == b) {
+        print
+        found[name] = 1
+      }
+    }
+    END { if (!found[a] || !found[b]) exit 2 }
+  ' "$CHECKSUMS" > selected.sha256 || die "SHA256SUMS 中缺少当前固件对应的校验记录。"
+  say "校验安装包 SHA256"
+  sha256sum -c selected.sha256 || die "SHA256 校验失败，已停止安装。"
+fi
 
 say "开始安装"
 if [ "$PM" = "apk" ]; then
