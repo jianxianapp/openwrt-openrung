@@ -38,12 +38,20 @@ jobs:
           test -d release-assets
           find release-assets -maxdepth 1 -type f -print
           COUNT="$(find release-assets -maxdepth 1 -type f \( -name '*.ipk' -o -name '*.apk' \) | wc -l)"
-          test "$COUNT" -ge 10
+          test "$COUNT" -eq 10
           if find release-assets -maxdepth 1 -type f | grep -Eiq 'arm|aarch64'; then
             echo "ARM artifact detected; refusing to publish." >&2
             exit 1
           fi
-          (cd release-assets && sha256sum -c SHA256SUMS 2>/dev/null || true)
+          for f in release-assets/*.ipk; do
+            [ -e "$f" ] || continue
+            gzip -t "$f"
+          done
+          for f in release-assets/*.apk; do
+            [ -e "$f" ] || continue
+            MAGIC="$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')"
+            test "$MAGIC" = "41444264"
+          done
 
       - name: Create immutable GitHub Release
         env:
