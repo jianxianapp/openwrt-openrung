@@ -243,11 +243,20 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
       openwrt)
         # 按 OpenWrt 稳定分支选择同分支 SDK 构建包，而不是锁死补丁版本。
         # 例如 24.10.3 使用 24.10 分支 SDK 构建的 IPK；包 ABI/包管理器仍须严格匹配。
+        # Snapshot releases often report DISTRIB_RELEASE=23.05-SNAPSHOT
+        # (hyphen, not dot). Select the package built with the matching 23.05.6
+        # SDK baseline; never fall through to the unrelated legacy LEDE asset.
         case "$PM:$RELEASE" in
           apk:25.12.*) FW="openwrt-25.12.6" ;;
           apk:25.12-SNAPSHOT*) FW="openwrt-25.12-snapshot" ;;
           opkg:24.10.*) FW="openwrt-24.10.8" ;;
-          opkg:23.05.*) FW="openwrt-23.05.6" ;;
+          opkg:23.05.*|opkg:23.05-SNAPSHOT*) FW="openwrt-23.05.6" ;;
+          opkg:SNAPSHOT*)
+            case "$(lower "$DESC $BOARD_TEXT")" in
+              *23.05*) FW="openwrt-23.05.6" ;;
+              *) die "已识别为 OpenWrt SNAPSHOT，但无法确认 23.05 分支；拒绝猜测安装包。" ;;
+            esac
+            ;;
           apk:SNAPSHOT*)
             die "已识别为 OpenWrt SNAPSHOT，但版本标识不完整；请确认 DISTRIB_RELEASE 后再安装。" ;;
           *)
@@ -273,11 +282,13 @@ if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
     esac
   fi
 
-  # Kiddin' and other OpenWrt 23.05 derivatives may expose numeric DISTRIB_ID
-  # and omit the word OpenWrt from DESCRIPTION. Preserve this verified path.
+  # If a vendor leaves DISTRIB_ID blank/non-standard, classify a 23.05
+  # snapshot only when the running description/board explicitly identifies
+  # OpenWrt. Never map a generic 23.05 version to LEDE.
   if [ -z "$FW" ] && [ "$PM" = "opkg" ]; then
-    case "$RELEASE" in
-      23.05*) FW="lede" ;;
+    case "$(lower "$DESC $BOARD_TEXT $RELEASE")" in
+      *openwrt*23.05*|*23.05*openwrt*)
+        FW="openwrt-23.05.6" ;;
     esac
   fi
 
