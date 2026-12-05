@@ -39,7 +39,7 @@ sh /tmp/openrung-install.sh
 **兼容边界：** 补丁版本自动适配仅适用于已覆盖的同一稳定分支与相同包格式/ABI；不代表任意历史版本、未来主版本、SNAPSHOT 滚动构建或所有衍生固件都兼容。未知分支仍会安全停止。
 
 
-> **完整命令说明：** 本 README 提供v1.1.0 正式版一键安装和一键卸载命令；包含 x86_64 / ARM64 / ARMv7 手动下载、SHA256 校验、APK/IPK 安装、初始化、升级、卸载及故障排查的完整逐步命令，请直接使用[《七固件安装使用说明》](./七固件安装使用说明.md)。两份说明保持同一套固定监听和 PassWall 安全边界。
+> **完整命令说明：** 本 README 提供v1.1.0 正式版一键安装和一键卸载命令；包含 x86_64 / ARM64 / ARMv7 手动下载、SHA256 校验、APK/IPK 安装、初始化、升级、卸载及故障排查的完整逐步命令，请直接使用[《八固件统一版安装使用说明》](./八固件统一版安装使用说明.md)。两份说明保持同一套固定监听和 PassWall 安全边界。
 
 ## x86_64 固件包
 
@@ -202,7 +202,7 @@ rm -f /etc/config/openrung
 rm -f /root/openrung.config.backup*
 ```
 
-默认卸载不会执行以上清理，也不会删除其他软件或系统依赖。若只想手动卸载，APK 使用 `apk del luci-app-openrung openrung-client`；IPK 使用 `opkg remove luci-app-openrung openrung-client`。详细说明见[《七固件安装使用说明》第 9 节](./七固件安装使用说明.md#9-统一停止禁用与卸载apk--ipk-自动识别)。
+默认卸载不会执行以上清理，也不会删除其他软件或系统依赖。若只想手动卸载，APK 使用 `apk del luci-app-openrung openrung-client`；IPK 使用 `opkg remove luci-app-openrung openrung-client`。详细说明见[《八固件统一版安装使用说明》第 9 节](./八固件统一版安装使用说明.md#9-统一停止禁用与卸载apk--ipk-自动识别)。
 
 ## 项目实现与安全说明
 
@@ -230,8 +230,8 @@ rm -f /root/openrung.config.backup*
 
 ## 相关链接
 
-- [最新稳定正式版下载](https://github.com/mengxianbo/openwrt-openrung/releases/latest)
-- [七固件完整安装与卸载说明](./七固件安装使用说明.md)
+- [固定的八固件统一正式版 v1.1.0下载](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.1.0)
+- [八固件统一版完整安装与卸载说明](./八固件统一版安装使用说明.md)
 - [GitHub Actions 构建记录](https://github.com/mengxianbo/openwrt-openrung/actions)
 - [问题反馈](https://github.com/mengxianbo/openwrt-openrung/issues)
 
