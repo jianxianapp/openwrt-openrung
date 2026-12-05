@@ -67,7 +67,6 @@ jobs:
         run: |
           set -eux
           python3 scripts/patch_openrung_linux_direct.py upstream
-          python3 scripts/patch_openrung_directory.py upstream
           cd upstream
           gofmt -w \
             cmd/client/host.go \
@@ -76,8 +75,6 @@ jobs:
             cmd/client/socket_protection_linux.go \
             cmd/client/socket_protection_other.go \
             cmd/client/socket_protection_linux_test.go \
-            cmd/client/directory_list.go \
-            cmd/client/directory_list_test.go \
             internal/enginepunch/enginepunch.go \
             internal/punch/session.go \
             internal/punch/socket_protection.go \
@@ -115,7 +112,7 @@ jobs:
         run: |
           set -eux
 
-          VERSION="1.2.3+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
+          VERSION="1.2.4+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
 
           mkdir -p out \
             work/client/usr/bin \
@@ -138,7 +135,7 @@ jobs:
             package/openrung-client/openrung.config \
             work/client/etc/config/openrung
 
-          # Preserve enabled/deployment/relay preferences; listener is fixed at 127.0.0.1:44025.
+          # Preserve service enablement and independent DNS; listener is fixed at 127.0.0.1:44025.
           printf '/etc/config/openrung\\n' > work/client/CONTROL/conffiles
 
           install -m 0755 \
