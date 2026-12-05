@@ -17,6 +17,16 @@ deployment.default = "auto"
 deployment.rmempty = false
 deployment.description = translate("仅识别网络环境，不修改防火墙、NAT、策略路由或 PassWall 规则。")
 
+local dns = s:option(DynamicList, "dns_server", translate("手动 DNS 服务器"))
+dns.datatype = "ipaddr"
+dns.rmempty = false
+dns.default = { "223.5.5.5", "223.6.6.6", "119.29.29.29", "119.28.28.28" }
+dns:value("223.5.5.5", "阿里 DNS 主")
+dns:value("223.6.6.6", "阿里 DNS 备")
+dns:value("119.29.29.29", "DNSPod 主")
+dns:value("119.28.28.28", "DNSPod 备")
+dns.description = translate("仅供 OpenRung 使用，按列表顺序进行 DNS 故障切换；支持 IPv4/IPv6。不会修改系统 DNS 或 PassWall。")
+
 local status = s:option(DummyValue, "_status", translate("实际监听状态"))
 status.rawhtml = false
 function status.cfgvalue()

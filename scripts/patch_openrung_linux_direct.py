@@ -180,20 +180,58 @@ func (p linuxSocketProtector) Protect(fd int32) bool {
 // DNS from both netifd (the authoritative OpenWrt interface state) and
 // resolver files. It still fails closed if no non-loopback upstream is found.
 func configureSocketProtection(engine *connectcore.Engine) error {
-	servers, err := physicalDNSServers(
-		"/tmp/resolv.conf.d/resolv.conf.auto",
-		"/tmp/resolv.conf.d/resolv.conf",
-		"/etc/resolv.conf",
-	)
-	if err != nil {
-		return err
+	// OpenWrt LuCI persists this list in /etc/config/openrung; procd passes it
+	// here. A configured list is authoritative and never falls back to system DNS.
+	configured := strings.TrimSpace(os.Getenv("OPENRUNG_DNS_SERVERS"))
+	var servers []string
+	var err error
+	if configured != "" {
+		servers, err = parseConfiguredDNSServers(configured)
+		if err != nil {
+			return fmt.Errorf("invalid OpenRung DNS configuration: %w", err)
+		}
+	} else {
+		// Compatibility for non-OpenWrt launches without a managed DNS list.
+		servers, err = physicalDNSServers(
+			"/tmp/resolv.conf.d/resolv.conf.auto",
+			"/tmp/resolv.conf.d/resolv.conf",
+			"/etc/resolv.conf",
+		)
+		if err != nil {
+			return err
+		}
 	}
 	if len(servers) == 0 {
-		return errors.New("no non-loopback physical DNS nameserver found in netifd or resolver configuration; refusing an unprotected DNS fallback")
+		return errors.New("no usable DNS server configured; refusing an unprotected DNS fallback")
 	}
 	engine.SocketProtector = linuxSocketProtector{}
 	engine.SetDNSServers(servers)
 	return nil
+}
+
+// parseConfiguredDNSServers accepts IP literals only and preserves the
+// configured order used by the protected resolver for DNS failover.
+func parseConfiguredDNSServers(raw string) ([]string, error) {
+	fields := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == '\n' || r == '\r' || r == ',' || r == ';' || r == ' ' || r == '\t'
+	})
+	servers := make([]string, 0, len(fields))
+	seen := make(map[string]bool)
+	for _, field := range fields {
+		ip := net.ParseIP(strings.TrimSpace(field))
+		if ip == nil || ip.IsUnspecified() || ip.IsLoopback() || ip.IsMulticast() || ip.IsLinkLocalUnicast() {
+			return nil, fmt.Errorf("invalid DNS IP address %q", field)
+		}
+		value := ip.String()
+		if !seen[value] {
+			seen[value] = true
+			servers = append(servers, value)
+		}
+	}
+	if len(servers) == 0 {
+		return nil, errors.New("at least one DNS IP address is required")
+	}
+	return servers, nil
 }
 
 type netifdDump struct {
@@ -308,6 +346,7 @@ package main
 import (
 	"context"
 	"net"
+	"reflect"
 	"testing"
 	"time"
 
@@ -376,6 +415,19 @@ func TestProtectedDNSQueryCallsProtector(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if len(ips) == 0 { t.Fatal("protected DNS lookup returned no addresses") }
 	if protector.calls == 0 { t.Fatal("DNS query socket did not pass through the socket protector") }
+}
+
+func TestParseConfiguredDNSServers(t *testing.T) {
+	got, err := parseConfiguredDNSServers("223.5.5.5\n223.6.6.6\n119.29.29.29\n119.28.28.28")
+	if err != nil { t.Fatal(err) }
+	want := []string{"223.5.5.5", "223.6.6.6", "119.29.29.29", "119.28.28.28"}
+	if !reflect.DeepEqual(got, want) { t.Fatalf("got %v, want %v", got, want) }
+	got, err = parseConfiguredDNSServers("223.5.5.5,223.5.5.5,2001:4860:4860::8888")
+	if err != nil { t.Fatal(err) }
+	if !reflect.DeepEqual(got, []string{"223.5.5.5", "2001:4860:4860::8888"}) { t.Fatalf("unexpected normalized list: %v", got) }
+	for _, bad := range []string{"dns.example.com", "127.0.0.1", "0.0.0.0", "224.0.0.1"} {
+		if _, err := parseConfiguredDNSServers(bad); err == nil { t.Errorf("expected %q to be rejected", bad) }
+	}
 }
 ''')
 
