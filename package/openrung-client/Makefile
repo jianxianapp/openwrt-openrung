@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=openrung-client
-PKG_VERSION:=1.2.3
+PKG_VERSION:=1.2.4
 PKG_RELEASE:=1
 
 include $(INCLUDE_DIR)/package.mk
@@ -33,9 +33,8 @@ endef
 define Package/openrung-client/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
-# Remove obsolete settings from older builds. Listener stays fixed at 127.0.0.1:44025.
 changed=0
-for option in proxy_port passwall_guard passwall_service log_file; do
+for option in proxy_port passwall_guard passwall_service log_file deployment_mode; do
   if uci -q get "openrung.main.$option" >/dev/null 2>&1; then
     uci -q delete "openrung.main.$option"
     changed=1
