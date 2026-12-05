@@ -37,7 +37,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: openrung-arm-build
+  # Serialize only formal draft-release uploads; ordinary ARM builds stay independent.
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && 'openrung-unified-release' || 'openrung-arm-build' }}
   cancel-in-progress: false
 
 jobs:
