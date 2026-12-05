@@ -324,7 +324,7 @@ fi
 
 [ "$PM" = "$EXPECT_PM" ] || die "当前包管理器 $PM 与所选包要求的 $EXPECT_PM 不一致。"
 
-# 自动获取 GitHub 最新稳定正式版，并再次验证 Release 元数据。
+# 获取固定指定的 v1.1.0 正式版，并再次验证 Release 元数据。
 say "正在获取指定的八固件统一正式版：$DEFAULT_TAG"
 download "$API_URL" /tmp/openrung-release-info.json || die "无法获取指定的八固件统一正式版信息；已停止安装。"
 # 解析顶层字段，不依赖精简固件未必预装的 jsonfilter。
