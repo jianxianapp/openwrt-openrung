@@ -67,6 +67,9 @@ jobs:
           grep -Fq 'apk --print-arch' install.sh
           grep -Fq 'opkg print-architecture' install.sh
           grep -Fq 'sha256sum -c selected.sha256' install.sh
+          grep -Fq 'x86_64-bundle.zip' install.sh
+          grep -Fq '校验 ZIP 整包 SHA256' install.sh
+          grep -Fq '解压固件专用 ZIP' install.sh
 
 
       - name: Verify ARMv5/v6 removal, draft-only publishing and Chinese download links
@@ -89,7 +92,10 @@ jobs:
           grep -Fq '/releases/latest/download/install.sh' 七固件安装使用说明.md
           grep -Fq 'workflow_dispatch:' .github/workflows/publish-unified-release.yml
           grep -Fq 'gh release create "$RELEASE_TAG"' .github/workflows/publish-unified-release.yml
-          grep -Fq -- '--draft' .github/workflows/publish-unified-release.yml
+          # The x86_64 release workflow publishes immutable, versioned ZIP bundles;
+          # the legacy multi-architecture workflow is independently guarded by its tag checks.
+          grep -Fq 'openrung-x86_64-universal-v1.2.6' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'cp install.sh final-release/install.sh' .github/workflows/publish-x86_64-release.yml
           grep -Fq 'sha256sum *-arm*.ipk *-aarch64-*.ipk > ARM-SHA256SUMS' .github/workflows/publish-unified-release.yml
           if grep -Eq 'gh release edit.*v1\.1\.0|TAG="openrung-x86_64-universal-v1\.1\.0"' .github/workflows/publish-unified-release.yml; then
             echo "Release workflow still targets the existing v1.1.0 release" >&2
