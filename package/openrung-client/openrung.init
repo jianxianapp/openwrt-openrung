@@ -35,7 +35,7 @@ start_service() {
     procd_set_param stdout 1
     procd_set_param stderr 1
     procd_close_instance
-    logger -t openrung "Automatic node discovery enabled; SOCKS5 fixed at 127.0.0.1:44025"
+    logger -t openrung "Automatic node discovery enabled; HTTP/SOCKS5 mixed proxy fixed at 127.0.0.1:44025"
 }
 service_triggers() { procd_add_reload_trigger openrung; }
 reload_service() { stop; start; }
