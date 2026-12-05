@@ -1,5 +1,5 @@
 #!/bin/sh
-# OpenRung x86_64 / ARM64 / ARMv7 多架构统一正式版安装器
+# OpenRung x86_64 / ARM64 / ARMv7 安装器（x86_64 正式发布为独立 IPK/APK）
 # 仅安装本 Release 已构建的 x86_64、ARM64 和 ARMv7 目标；不跨 ABI 猜测安装。
 set -eu
 
@@ -358,40 +358,24 @@ fetch() {
 fetch "$CHECKSUMS"
 
 if [ "$CPU_ARCH" = "x86_64" ] || [ "$CPU_ARCH" = "amd64" ]; then
-  # x86_64 Release publishes one ZIP bundle per firmware, not loose IPK/APK files.
-  case "$FW" in
-    openwrt-23.05.6) BUNDLE="openrung-openwrt-23.05.6-x86_64-bundle.zip" ;;
-    openwrt-24.10.8) BUNDLE="openrung-openwrt-24.10.8-x86_64-bundle.zip" ;;
-    openwrt-25.12.6) BUNDLE="openrung-openwrt-25.12.6-x86_64-bundle.zip" ;;
-    openwrt-25.12-snapshot) BUNDLE="openrung-openwrt-25.12-SNAPSHOT-x86_64-bundle.zip" ;;
-    immortalwrt-25.12.2) BUNDLE="openrung-immortalwrt-25.12.2-x86_64-bundle.zip" ;;
-    *) die "当前 x86_64 固件没有对应的 ZIP 整包：$FW" ;;
-  esac
-
-  fetch "$BUNDLE"
-  awk -v a="$BUNDLE" '
+  # x86_64 Release publishes standalone IPK/APK files; download only the two
+  # packages selected by the detected firmware and verify both before install.
+  fetch "$CLIENT"
+  fetch "$LUCI"
+  awk -v a="$CLIENT" -v b="$LUCI" '
     {
       name = $2
       sub(/^\*/, "", name)
       sub(/^\.\//, "", name)
-      if (name == a) { print; found=1 }
+      if (name == a || name == b) {
+        print
+        found[name] = 1
+      }
     }
-    END { if (!found) exit 2 }
-  ' "$CHECKSUMS" > selected.sha256 || die "SHA256SUMS 中没有当前 ZIP 的校验记录。"
-
-  say "校验 ZIP 整包 SHA256"
-  sha256sum -c selected.sha256 || die "ZIP SHA256 校验失败，已停止安装。"
-
-  if command -v unzip >/dev/null 2>&1; then
-    UNZIP="unzip"
-  elif busybox --list 2>/dev/null | grep -qx unzip; then
-    UNZIP="busybox unzip"
-  else
-    die "系统缺少 unzip。请先安装 unzip（opkg update && opkg install unzip，或 apk add unzip），然后重新运行安装器。"
-  fi
-  say "解压固件专用 ZIP：$BUNDLE"
-  $UNZIP -o "$BUNDLE" "$CLIENT" "$LUCI" >/dev/null || die "ZIP 解压失败，或压缩包内缺少所需软件包。"
-  [ -s "$CLIENT" ] && [ -s "$LUCI" ] || die "ZIP 中未找到匹配的核心包和 LuCI 包。"
+    END { if (!found[a] || !found[b]) exit 2 }
+  ' "$CHECKSUMS" > selected.sha256 || die "SHA256SUMS 中缺少当前固件对应的两个安装包校验记录。"
+  say "校验独立 IPK/APK 安装包 SHA256"
+  sha256sum -c selected.sha256 || die "安装包 SHA256 校验失败，已停止安装。"
 else
   # ARM Release variants use standalone packages and their architecture-specific manifests.
   fetch "$CLIENT"
