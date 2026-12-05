@@ -1,5 +1,5 @@
 name: Build OpenWrt x86_64 SDK Matrix
-# Re-run the verified four-target matrix after the universal release workflow fix.
+# Rebuild the verified five-target x86_64 matrix after release payload validation was corrected.
 
 on:
   workflow_dispatch:
