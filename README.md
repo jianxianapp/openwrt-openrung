@@ -6,7 +6,7 @@
 
 面向 OpenWrt 系列固件的 OpenRung CLI + 中文 LuCI 管理包。项目提供 x86_64 七固件安装包，以及 ARM64、ARMv7 对应架构的软件包和自动识别安装逻辑。
 
-> **当前正式版：** [OpenRung 多架构统一正式版（x86_64 + ARM64 + ARMv7）](https://github.com/mengxianbo/openwrt-openrung/releases/latest)。请以 GitHub Releases 的 latest 指向为准；历史版本保留用于回滚。
+> **默认安装版本：** [OpenRung 八固件统一正式版 v1.1.0（x86_64 + ARM64 + ARMv7）](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.1.0)。请以 GitHub Releases 的 latest 指向为准；历史版本保留用于回滚。
 
 > **许可证：** 本项目自编写的代码采用 **GNU GPL-3.0-or-later**。集成的 OpenRung 客户端及第三方组件仍遵守各自上游许可证与版权声明，详见 [LICENSE](./LICENSE) 和 [OpenRung 上游许可证](https://github.com/openrung/openrung/blob/main/LICENSE)。
 
@@ -16,12 +16,12 @@
 
 ```sh
 rm -f /tmp/openrung-install.sh
-wget -O /tmp/openrung-install.sh https://github.com/mengxianbo/openwrt-openrung/releases/latest/download/install.sh
+wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh
 chmod 755 /tmp/openrung-install.sh
 sh /tmp/openrung-install.sh
 ```
 
-**正式版安装命令：** 上方命令从 GitHub 最新已发布的稳定 Release 下载安装器；正式版发布后会自动获取新版脚本和对应软件包。每次安装或升级前请重新下载，不要重复使用设备上的旧脚本。
+**正式版安装命令：** 上方命令下载仓库主分支安装脚本；脚本固定从「OpenRung 八固件统一正式版 v1.1.0」获取对应固件的软件包，不会因其他测试版或 x86_64 专项 Release 成为 latest 而改变默认安装来源。每次安装或升级前请重新下载，不要重复使用设备上的旧脚本。
 
 **测试最新主分支安装器（新版正式版发布前使用）：** 如果需要提前测试刚提交的自适应安装逻辑，可从 main 分支下载脚本：
 
@@ -34,12 +34,12 @@ sh /tmp/openrung-install.sh
 
 注意：主分支测试命令只更新安装器脚本；脚本安装的软件包仍从 GitHub 最新**已发布的稳定 Release** 下载。新构建资产尚未进入正式 Release 前，不能把主分支脚本视为新版本软件包已经发布。请勿从 Draft Release 下载正式安装包。
 
-**统一安装入口：** 安装器自动获取 GitHub 最新稳定正式版，再依据设备 CPU 架构、固件 ID/版本/系统描述、ABI 和实际包管理器选择匹配的软件包。官方 OpenWrt x86_64 按稳定分支匹配：23.05.x 使用 23.05 分支 IPK，24.10.x（包括 24.10.3）使用 24.10 分支 IPK，25.12.x 使用 25.12 分支 APK。下载后执行 SHA256 校验；所选资产缺失、校验失败、ABI/包管理器不匹配时会停止，不会强行安装。
+**统一安装入口：** 安装器固定使用「OpenRung 八固件统一正式版 v1.1.0」，再依据设备 CPU 架构、固件 ID/版本/系统描述、ABI 和实际包管理器选择匹配的软件包。官方 OpenWrt x86_64 按稳定分支匹配：23.05.x 使用 23.05 分支 IPK，24.10.x（包括 24.10.3）使用 24.10 分支 IPK，25.12.x 使用 25.12 分支 APK。下载后执行 SHA256 校验；所选资产缺失、校验失败、ABI/包管理器不匹配时会停止，不会强行安装。
 
 **兼容边界：** 补丁版本自动适配仅适用于已覆盖的同一稳定分支与相同包格式/ABI；不代表任意历史版本、未来主版本、SNAPSHOT 滚动构建或所有衍生固件都兼容。未知分支仍会安全停止。
 
 
-> **完整命令说明：** 本 README 提供正式版一键安装和一键卸载命令；包含 x86_64 / ARM64 / ARMv7 手动下载、SHA256 校验、APK/IPK 安装、初始化、升级、卸载及故障排查的完整逐步命令，请直接使用[《七固件安装使用说明》](./七固件安装使用说明.md)。两份说明保持同一套固定监听和 PassWall 安全边界。
+> **完整命令说明：** 本 README 提供v1.1.0 正式版一键安装和一键卸载命令；包含 x86_64 / ARM64 / ARMv7 手动下载、SHA256 校验、APK/IPK 安装、初始化、升级、卸载及故障排查的完整逐步命令，请直接使用[《七固件安装使用说明》](./七固件安装使用说明.md)。两份说明保持同一套固定监听和 PassWall 安全边界。
 
 ## x86_64 固件包
 
