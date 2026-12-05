@@ -1,6 +1,6 @@
 #!/bin/sh
-# Transparent wrapper: keep PassWall running while OpenRung connects to its relay.
-# Linux sockets are protected in the client with SO_MARK=0xff to avoid proxy loops.
+# Keep PassWall running. The Linux client protects its own upstream sockets
+# with SO_MARK=0xff; this wrapper must never inspect or control PassWall.
 REAL="/usr/libexec/openrung-client.bin"
 [ -x "$REAL" ] || {
     echo "OpenRung binary missing: $REAL" >&2
