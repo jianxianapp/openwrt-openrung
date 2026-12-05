@@ -346,6 +346,7 @@ package main
 import (
 	"context"
 	"net"
+	"reflect"
 	"testing"
 	"time"
 
@@ -414,6 +415,19 @@ func TestProtectedDNSQueryCallsProtector(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if len(ips) == 0 { t.Fatal("protected DNS lookup returned no addresses") }
 	if protector.calls == 0 { t.Fatal("DNS query socket did not pass through the socket protector") }
+}
+
+func TestParseConfiguredDNSServers(t *testing.T) {
+	got, err := parseConfiguredDNSServers("223.5.5.5\\n223.6.6.6\\n119.29.29.29\\n119.28.28.28")
+	if err != nil { t.Fatal(err) }
+	want := []string{"223.5.5.5", "223.6.6.6", "119.29.29.29", "119.28.28.28"}
+	if !reflect.DeepEqual(got, want) { t.Fatalf("got %v, want %v", got, want) }
+	got, err = parseConfiguredDNSServers("223.5.5.5,223.5.5.5,2001:4860:4860::8888")
+	if err != nil { t.Fatal(err) }
+	if !reflect.DeepEqual(got, []string{"223.5.5.5", "2001:4860:4860::8888"}) { t.Fatalf("unexpected normalized list: %v", got) }
+	for _, bad := range []string{"dns.example.com", "127.0.0.1", "0.0.0.0", "224.0.0.1"} {
+		if _, err := parseConfiguredDNSServers(bad); err == nil { t.Errorf("expected %q to be rejected", bad) }
+	}
 }
 ''')
 
