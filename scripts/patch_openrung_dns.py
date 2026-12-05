@@ -87,7 +87,7 @@ replace("cmd/client/host.go",
 \t"os"
 \t"runtime"
 \t"strings"
-\t"time" """ .trimEnd())
+\t"time" """ .rstrip())
 
 replace("cmd/client/host.go",
 """\tengine := host.engine
