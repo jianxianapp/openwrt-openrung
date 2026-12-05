@@ -38,6 +38,9 @@ sh /tmp/openrung-install.sh
 
 **兼容边界：** 补丁版本自动适配仅适用于已覆盖的同一稳定分支与相同包格式/ABI；不代表任意历史版本、未来主版本、SNAPSHOT 滚动构建或所有衍生固件都兼容。未知分支仍会安全停止。
 
+
+> **完整命令说明：** 本 README 提供正式版一键安装和一键卸载命令；包含 x86_64 / ARM64 / ARMv7 手动下载、SHA256 校验、APK/IPK 安装、初始化、升级、卸载及故障排查的完整逐步命令，请直接使用[《七固件安装使用说明》](./七固件安装使用说明.md)。两份说明保持同一套固定监听和 PassWall 安全边界。
+
 ## x86_64 固件包
 
 | 固件目标 | 核心客户端 | LuCI 管理界面 |
@@ -71,6 +74,7 @@ ARM IPK 与 APK 分别使用 `ARM-SHA256SUMS`、`ARM-APK-SHA256SUMS`。安装器
 ```sh
 uci set openrung.main.enabled='1'
 uci set openrung.main.mode='proxy'
+uci set openrung.main.passwall_guard='1'
 uci commit openrung
 /etc/init.d/openrung enable
 /etc/init.d/openrung restart
