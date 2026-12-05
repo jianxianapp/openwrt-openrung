@@ -12,6 +12,7 @@ on:
     paths:
       - "package/openrung-client/**"
       - "scripts/**"
+      - "install.sh"
       - "package/luci-app-openrung/**"
       - "DISTRIBUTION-NOTICE-ADDENDUM.md"
       - ".github/workflows/build-x86_64-sdk-matrix.yml"
@@ -20,6 +21,7 @@ on:
       - ".github/workflows/build-x86_64-sdk-matrix.yml"
       - "package/openrung-client/**"
       - "scripts/**"
+      - "install.sh"
       - "package/luci-app-openrung/**"
       - "DISTRIBUTION-NOTICE-ADDENDUM.md"
 
