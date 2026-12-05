@@ -208,6 +208,8 @@ rm -f /root/openrung.config.backup*
 - 默认使用无 TUN 的本地代理模式。
 - LuCI 状态检查实际 TCP 监听地址/端口，并区分进程状态与监听状态。
 - OpenRung 上游 TCP、DNS、UDP/QUIC 套接字使用 Linux `SO_MARK=0xff` 标记，供 PassWall / PassWall 2 的本机代理绕过规则识别，避免 OpenRung 上游连接再次进入 PassWall 形成代理回环。
+- 所有 x86_64、ARM64、ARMv7、IPK、APK 构建入口统一应用同一份 Linux socket 保护补丁，并在构建前执行 TCP、DNS、UDP socket 保护测试，避免不同架构包出现功能不一致。
+- 升级时自动清理旧版 `proxy_port`、`passwall_guard`、`passwall_service` 和未使用的 `log_file` 配置；固定监听端口为 `127.0.0.1:44025`。升级只重启 OpenRung，不停止或重启 PassWall。
 - OpenRung 节点检查不再停止或重启 PassWall；PassWall 可持续运行并使用 OpenRung 的本地 SOCKS5 节点。
 - 每次构建记录打包仓库与上游源码的精确 commit，并随包提供 `SOURCE-INFO.txt`、许可证及第三方声明文件。
 
