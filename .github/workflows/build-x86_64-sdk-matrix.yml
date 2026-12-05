@@ -160,9 +160,9 @@ jobs:
           set -euxo pipefail
           python3 scripts/patch_openrung_linux_direct.py upstream
           python3 scripts/patch_openrung_directory.py upstream
-          python3 scripts/patch_openrung_dns.py
           cd upstream
-          gofmt -w \\
+          python3 ../scripts/patch_openrung_dns.py
+          gofmt -w \
             cmd/client/host.go \
             cmd/client/headless.go \
             cmd/client/tui.go \
