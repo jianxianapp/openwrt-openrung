@@ -26,8 +26,8 @@ permissions:
 
 # Build artifacts are uploaded to Actions only; the protected formal Release is never overwritten.
 concurrency:
-  # Serialize APK and IPK publication so both workflows safely update one Release.
-  group: ${{ github.event_name == 'pull_request' && format('openrung-pr-{0}-{1}', github.workflow, github.event.pull_request.number) || 'openrung-unified-release' }}
+  # This workflow only builds IPK artifacts; do not let it cancel independent APK/ARM builds.
+  group: openrung-ipk-build
   cancel-in-progress: false
 
 jobs:
