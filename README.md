@@ -34,7 +34,7 @@ sh /tmp/openrung-install.sh
 **兼容边界：** 补丁版本自动适配仅适用于已覆盖的同一稳定分支与相同包格式/ABI；不代表任意历史版本、未来主版本、SNAPSHOT 滚动构建或所有衍生固件都兼容。未知分支仍会安全停止。
 
 
-> **完整命令说明：** 本 README 提供v1.1.0 正式版一键安装和一键卸载命令；包含 x86_64 / ARM64 / ARMv7 手动下载、SHA256 校验、APK/IPK 安装、初始化、升级、卸载及故障排查的完整逐步命令，请直接使用[《八固件统一版安装使用说明》](./七固件安装使用说明.md)。两份说明保持同一套固定监听和 PassWall 安全边界。
+> **完整操作说明：** 本 README 已包含一键安装、手动下载安装、SHA256 校验、APK/IPK 安装、初始化、状态检查、升级、卸载和故障排查命令。无需跳转其他文件即可完成操作。独立详细说明文件仅作为补充备份，内容应与本页保持一致。
 
 ## x86_64 固件包
 
@@ -61,6 +61,170 @@ sh /tmp/openrung-install.sh
 | ARMv7 | `arm_cortex-a5/a7/a8/a9/a15` 及清单列出的 VFP/NEON ABI | IPK；`arm_cortex-a15_neon-vfpv4` 另有 APK | Go `GOARM=7` |
 
 ARM IPK 与 APK 分别使用 `ARM-SHA256SUMS`、`ARM-APK-SHA256SUMS`。安装器会检查 CPU 架构、包管理器和包 ABI；不匹配即停止。32 位 ARM 仅接受 `armv7l` / `armv7`，ARMv5/v6、未列出的 ARMv7 ABI，以及未列出的 ARM64 package arch 不在当前支持范围内。完整映射以 [兼容性清单](./COMPATIBILITY-MANIFEST.json) 为准。
+
+## 手动下载、SHA256 校验与安装（进阶）
+
+需要绕过自动安装器时，先按设备实际固件、CPU 架构、包管理器和 ABI 选择下方唯一匹配的一组命令。所有下载链接均固定指向 v1.1.0 Release；不要跨固件、架构或 APK/IPK 格式混装。校验命令必须显示两个软件包均为 `OK`，否则停止安装。
+
+## 4. 手动下载、校验和安装命令
+
+以下命令均在路由器 root SSH 会话执行。每组命令会下载对应的两个包和正确校验清单，先校验再安装。每次只执行与你的固件和架构对应的一组。
+
+
+### 1. OpenWrt 25.12.6 x86_64（APK）
+
+```sh
+mkdir -p /tmp/openrung-pkgs && cd /tmp/openrung-pkgs
+wget -O "openrung-client-openwrt-25.12.6.apk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/openrung-client-openwrt-25.12.6.apk"
+wget -O "luci-app-openrung-openwrt-25.12.6.apk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/luci-app-openrung-openwrt-25.12.6.apk"
+wget -O "SHA256SUMS" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/SHA256SUMS"
+grep -E '  (openrung-client-openwrt-25\.12\.6\.apk|luci-app-openrung-openwrt-25\.12\.6\.apk)$' "SHA256SUMS" | sha256sum -c -
+apk add --allow-untrusted "./openrung-client-openwrt-25.12.6.apk" "./luci-app-openrung-openwrt-25.12.6.apk"
+```
+
+### 2. OpenWrt 24.10.x x86_64（含 24.10.3；使用 24.10.8 构建包，IPK）
+
+```sh
+mkdir -p /tmp/openrung-pkgs && cd /tmp/openrung-pkgs
+wget -O "openrung-client-openwrt-24.10.8.ipk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/openrung-client-openwrt-24.10.8.ipk"
+wget -O "luci-app-openrung-openwrt-24.10.8.ipk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/luci-app-openrung-openwrt-24.10.8.ipk"
+wget -O "SHA256SUMS" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/SHA256SUMS"
+grep -E '  (openrung-client-openwrt-24\.10\.8\.ipk|luci-app-openrung-openwrt-24\.10\.8\.ipk)$' "SHA256SUMS" | sha256sum -c -
+opkg update
+opkg install "./openrung-client-openwrt-24.10.8.ipk"
+opkg install "./luci-app-openrung-openwrt-24.10.8.ipk"
+```
+
+### 3. ImmortalWrt 25.12.2 x86_64（APK）
+
+```sh
+mkdir -p /tmp/openrung-pkgs && cd /tmp/openrung-pkgs
+wget -O "openrung-client-immortalwrt-25.12.2.apk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/openrung-client-immortalwrt-25.12.2.apk"
+wget -O "luci-app-openrung-immortalwrt-25.12.2.apk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/luci-app-openrung-immortalwrt-25.12.2.apk"
+wget -O "SHA256SUMS" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/SHA256SUMS"
+grep -E '  (openrung-client-immortalwrt-25\.12\.2\.apk|luci-app-openrung-immortalwrt-25\.12\.2\.apk)$' "SHA256SUMS" | sha256sum -c -
+apk add --allow-untrusted "./openrung-client-immortalwrt-25.12.2.apk" "./luci-app-openrung-immortalwrt-25.12.2.apk"
+```
+
+### 4. LEDE x86_64（IPK）
+
+```sh
+mkdir -p /tmp/openrung-pkgs && cd /tmp/openrung-pkgs
+wget -O "openrung-client-lede.ipk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/openrung-client-lede.ipk"
+wget -O "luci-app-openrung-lede.ipk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/luci-app-openrung-lede.ipk"
+wget -O "SHA256SUMS" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/SHA256SUMS"
+grep -E '  (openrung-client-lede\.ipk|luci-app-openrung-lede\.ipk)$' "SHA256SUMS" | sha256sum -c -
+opkg update
+opkg install "./openrung-client-lede.ipk"
+opkg install "./luci-app-openrung-lede.ipk"
+```
+
+### 5. iStoreOS x86_64（APK）
+
+```sh
+mkdir -p /tmp/openrung-pkgs && cd /tmp/openrung-pkgs
+wget -O "openrung-client-istoreos.apk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/openrung-client-istoreos.apk"
+wget -O "luci-app-openrung-istoreos.apk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/luci-app-openrung-istoreos.apk"
+wget -O "SHA256SUMS" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/SHA256SUMS"
+grep -E '  (openrung-client-istoreos\.apk|luci-app-openrung-istoreos\.apk)$' "SHA256SUMS" | sha256sum -c -
+apk add --allow-untrusted "./openrung-client-istoreos.apk" "./luci-app-openrung-istoreos.apk"
+```
+
+### 6. KWRT x86_64（APK）
+
+```sh
+mkdir -p /tmp/openrung-pkgs && cd /tmp/openrung-pkgs
+wget -O "openrung-client-kwrt.apk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/openrung-client-kwrt.apk"
+wget -O "luci-app-openrung-kwrt.apk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/luci-app-openrung-kwrt.apk"
+wget -O "SHA256SUMS" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/SHA256SUMS"
+grep -E '  (openrung-client-kwrt\.apk|luci-app-openrung-kwrt\.apk)$' "SHA256SUMS" | sha256sum -c -
+apk add --allow-untrusted "./openrung-client-kwrt.apk" "./luci-app-openrung-kwrt.apk"
+```
+
+### 7. X-WRT x86_64（APK）
+
+```sh
+mkdir -p /tmp/openrung-pkgs && cd /tmp/openrung-pkgs
+wget -O "openrung-client-x-wrt.apk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/openrung-client-x-wrt.apk"
+wget -O "luci-app-openrung-x-wrt.apk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/luci-app-openrung-x-wrt.apk"
+wget -O "SHA256SUMS" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/SHA256SUMS"
+grep -E '  (openrung-client-x-wrt\.apk|luci-app-openrung-x-wrt\.apk)$' "SHA256SUMS" | sha256sum -c -
+apk add --allow-untrusted "./openrung-client-x-wrt.apk" "./luci-app-openrung-x-wrt.apk"
+```
+
+### 8. ARM64 aarch64_generic（IPK）
+
+```sh
+mkdir -p /tmp/openrung-pkgs && cd /tmp/openrung-pkgs
+wget -O "openrung-client-arm64.ipk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/openrung-client-arm64.ipk"
+wget -O "luci-app-openrung-arm64.ipk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/luci-app-openrung-arm64.ipk"
+wget -O "ARM-SHA256SUMS" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/ARM-SHA256SUMS"
+grep -E '  (openrung-client-arm64\.ipk|luci-app-openrung-arm64\.ipk)$' "ARM-SHA256SUMS" | sha256sum -c -
+opkg update
+opkg install "./openrung-client-arm64.ipk"
+opkg install "./luci-app-openrung-arm64.ipk"
+```
+
+### 9. ARMv7 arm_cortex-a7（IPK）
+
+```sh
+mkdir -p /tmp/openrung-pkgs && cd /tmp/openrung-pkgs
+wget -O "openrung-client-arm32.ipk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/openrung-client-arm32.ipk"
+wget -O "luci-app-openrung-arm32.ipk" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/luci-app-openrung-arm32.ipk"
+wget -O "ARM-SHA256SUMS" "https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0/ARM-SHA256SUMS"
+grep -E '  (openrung-client-arm32\.ipk|luci-app-openrung-arm32\.ipk)$' "ARM-SHA256SUMS" | sha256sum -c -
+opkg update
+opkg install "./openrung-client-arm32.ipk"
+opkg install "./luci-app-openrung-arm32.ipk"
+```
+
+## 5. ARM APK 手动安装（OpenWrt 25.12）
+
+自动安装器优先推荐第 3 节命令。需要手动安装时，先确认设备 ABI 和包管理器。以下命令分别适用于 OpenWrt 25.12.6 的 ARM64、ARMv7 APK 构建目标。
+
+### 5.1 ARM64（aarch64_generic）
+
+```sh
+set -e
+mkdir -p /tmp/openrung-pkgs
+cd /tmp/openrung-pkgs
+BASE="https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0"
+wget -O openrung-client-arm64-aarch64_generic.apk "$BASE/openrung-client-arm64-aarch64_generic.apk"
+wget -O luci-app-openrung-arm64-aarch64_generic.apk "$BASE/luci-app-openrung-arm64-aarch64_generic.apk"
+wget -O ARM-APK-SHA256SUMS "$BASE/ARM-APK-SHA256SUMS"
+grep -E '  (openrung-client-arm64-aarch64_generic\.apk|luci-app-openrung-arm64-aarch64_generic\.apk)$' ARM-APK-SHA256SUMS | sha256sum -c -
+apk add --allow-untrusted ./openrung-client-arm64-aarch64_generic.apk ./luci-app-openrung-arm64-aarch64_generic.apk
+```
+
+### 5.2 ARMv7（arm_cortex-a15_neon-vfpv4）
+
+```sh
+set -e
+mkdir -p /tmp/openrung-pkgs
+cd /tmp/openrung-pkgs
+BASE="https://github.com/mengxianbo/openwrt-openrung/releases/download/openrung-x86_64-universal-v1.1.0"
+wget -O openrung-client-arm32-arm_cortex-a15_neon-vfpv4.apk "$BASE/openrung-client-arm32-arm_cortex-a15_neon-vfpv4.apk"
+wget -O luci-app-openrung-arm32-arm_cortex-a15_neon-vfpv4.apk "$BASE/luci-app-openrung-arm32-arm_cortex-a15_neon-vfpv4.apk"
+wget -O ARM-APK-SHA256SUMS "$BASE/ARM-APK-SHA256SUMS"
+grep -E '  (openrung-client-arm32-arm_cortex-a15_neon-vfpv4\.apk|luci-app-openrung-arm32-arm_cortex-a15_neon-vfpv4\.apk)$' ARM-APK-SHA256SUMS | sha256sum -c -
+apk add --allow-untrusted ./openrung-client-arm32-arm_cortex-a15_neon-vfpv4.apk ./luci-app-openrung-arm32-arm_cortex-a15_neon-vfpv4.apk
+```
+
+### 5.3 手动安装后的统一初始化
+
+自动安装器会自动执行初始化；只有手动安装才需要执行：
+
+```sh
+uci set openrung.main.enabled='1'
+uci set openrung.main.mode='proxy'
+uci set openrung.main.passwall_guard='1'
+uci commit openrung
+/etc/init.d/openrung enable
+/etc/init.d/openrung restart
+sleep 5
+```
+
+默认 SOCKS5 监听固定为 `127.0.0.1:44025`。LuCI 不提供端口修改入口；不要设置 `openrung.main.proxy_port`。安装、升级、卸载流程不会停止 PassWall，也不会修改 PassWall 规则、防火墙、NAT 或策略路由。
 
 ## 安装后初始化与检查
 
