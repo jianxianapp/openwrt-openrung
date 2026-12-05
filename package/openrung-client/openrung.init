@@ -4,12 +4,9 @@ STOP=10
 USE_PROCD=1
 PROG=/usr/libexec/openrung-client.bin
 WRAPPER=/usr/bin/openrung-client
-OPENRUNG_PROXY_HOST=127.0.0.1
 OPENRUNG_PROXY_PORT=44025
 
-# Read the kernel TCP listener table. This checks the exact IPv4 loopback
-# endpoint and LISTEN state; process existence or a matching foreign bind
-# address is not considered healthy.
+# Read the kernel TCP listener table, not merely the process state.
 proxy_is_listening() {
     [ -r /proc/net/tcp ] || return 1
     awk '
@@ -50,24 +47,18 @@ start_service() {
     [ -x "$WRAPPER" ] || { logger -t openrung "Client wrapper missing: $WRAPPER"; return 1; }
 
     network_mode_status
-    config_get relay_id main relay_id
-    config_get relay_country main relay_country
-    config_get relay_label main relay_label
 
     procd_open_instance
-    procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_HOST="$OPENRUNG_PROXY_HOST" OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT"
+    procd_set_param env HOME=/root XDG_CONFIG_HOME=/root/.config OPENRUNG_PROXY_PORT="$OPENRUNG_PROXY_PORT"
     procd_set_param command "$WRAPPER" connect -headless
-    [ -n "$relay_id" ] && procd_append_param command -relay-id "$relay_id"
-    [ -n "$relay_country" ] && procd_append_param command -relay-country "$relay_country"
-    [ -n "$relay_label" ] && procd_append_param command -relay-label "$relay_label"
-    # Restart the client if it exits; the UI independently verifies the real
-    # kernel listener, so a live-but-unhealthy process is never shown as ready.
+    # No country or relay pinning: let the upstream connection engine use its
+    # normal candidate ranking and failover policy.
     procd_set_param respawn 3600 5 0
     procd_set_param term_timeout 30
     procd_set_param stdout 1
     procd_set_param stderr 1
     procd_close_instance
-    logger -t openrung "SOCKS5 endpoint is fixed at 127.0.0.1:44025"
+    logger -t openrung "Starting client; fixed SOCKS5 endpoint 127.0.0.1:44025"
 }
 service_triggers() { procd_add_reload_trigger openrung; }
 reload_service() { stop; start; }
