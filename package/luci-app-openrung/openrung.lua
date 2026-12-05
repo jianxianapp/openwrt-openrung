@@ -1,72 +1,115 @@
 local sys = require "luci.sys"
+local json = require "luci.jsonc"
 
-local m = Map("openrung", translate("OpenRung"), translate("管理 OpenRung 本地 SOCKS5 代理。固定监听 127.0.0.1:44025。"))
-local s = m:section(NamedSection, "main", "openrung", translate("连接设置"))
+local function load_directory()
+    local raw = sys.exec("/usr/bin/openrung-client list 2>/dev/null")
+    if not raw or raw == "" then
+        return nil, translate("无法读取节点目录；请检查服务、DNS 和 logread -e openrung")
+    end
+    local ok, data = pcall(json.parse, raw)
+    if not ok or type(data) ~= "table" or type(data.relays) ~= "table" then
+        return nil, translate("节点目录响应无效，请检查客户端版本")
+    end
+    return data
+end
+
+local data, directory_error = load_directory()
+local relays = data and data.relays or {}
+
+local m = Map("openrung", translate("OpenRung"),
+    translate("真实签名节点目录、延迟排序与本地代理管理。固定监听 127.0.0.1:44025。"))
+local s = m:section(NamedSection, "main", "openrung", translate("连接与节点"))
 s.addremove = false
 
-local e = s:option(Flag, "enabled", translate("启用服务"))
-e.rmempty = false
-e.default = "1"
-
-local mode = s:option(ListValue, "mode", translate("客户端运行模式"))
-mode:value("proxy", "本地 HTTP / SOCKS5 代理")
-mode.default = "proxy"
-mode.description = translate("当前提供本地代理模式，监听地址固定为 127.0.0.1:44025。")
+local enabled = s:option(Flag, "enabled", translate("启用服务"))
+enabled.rmempty = false
+enabled.default = "1"
 
 local deployment = s:option(ListValue, "deployment_mode", translate("网络部署模式"))
-deployment:value("auto", translate("自动识别（只检测网络，不改防火墙/路由）"))
-deployment:value("main_router", translate("主路由模式"))
-deployment:value("bypass_router", translate("旁路由模式"))
+deployment:value("auto", translate("自动识别"))
+deployment:value("main_router", translate("主路由"))
+deployment:value("bypass_router", translate("旁路由"))
 deployment.default = "auto"
 deployment.rmempty = false
-deployment.description = translate("记录部署模式并检测 LAN/WAN/默认路由。44025 只供本机 PassWall 连接；OpenRung 自身上游连接使用 Linux SO_MARK=0xff 防止代理回环，不暂停 PassWall，也不改写其分流规则。")
+deployment.description = translate("仅检测网络环境，不修改防火墙、NAT、策略路由或 PassWall 规则。")
 
-local country = s:option(Value, "relay_country", translate("节点国家代码"))
-country.placeholder = "DE"
-country.description = translate("两位国家代码，例如 DE、US、SG。留空表示自动选择。")
+local country = s:option(ListValue, "relay_country", translate("节点国家 / 地区"))
+country:value("", translate("全部国家（自动选择）"))
+local countries = {}
+for _, r in ipairs(relays) do
+    local code = (r.country_code or ""):upper()
+    if code:match("^[A-Z][A-Z]$") then
+        countries[code] = r.country or code
+    end
+end
+local codes = {}
+for code in pairs(countries) do codes[#codes + 1] = code end
+table.sort(codes)
+for _, code in ipairs(codes) do
+    country:value(code, code .. " - " .. countries[code])
+end
+country.description = translate("按签名目录中的国家代码筛选可用节点。")
 
-local rid = s:option(Value, "relay_id", translate("指定 Relay ID"))
-rid.placeholder = "relay_xxxxx"
-rid.description = translate("填写后优先按精确 Relay ID 连接；留空则不限制 ID。")
+local node = s:option(ListValue, "relay_id", translate("指定节点"))
+node:value("", translate("自动选择（按 TCP 延迟排序）"))
+node.rmempty = true
+local filter_country = (m.uci:get("openrung", "main", "relay_country") or ""):upper()
+local count = 0
+for _, r in ipairs(relays) do
+    local code = (r.country_code or ""):upper()
+    if filter_country == "" or code == filter_country then
+        local location = r.city or r.country or code or translate("位置未知")
+        local label = r.label or location
+        local latency = r.probe_ms and (tostring(r.probe_ms) .. " ms") or translate("未测得延迟")
+        local endpoint = tostring(r.host or "?") .. ":" .. tostring(r.port or "?")
+        node:value(r.id, string.format("%s | %s | %s | %s", label, location, endpoint, latency))
+        count = count + 1
+    end
+end
+local saved_id = m.uci:get("openrung", "main", "relay_id") or ""
+if saved_id ~= "" then
+    local found = false
+    for _, r in ipairs(relays) do
+        if r.id == saved_id then found = true break end
+    end
+    if not found then node:value(saved_id, translate("当前目录中未返回的已保存节点：") .. saved_id) end
+end
+node.description = translate("目录筛选结果：") .. tostring(count) .. translate(" 个节点；列表按 TCP 探测延迟排序。")
 
-local label = s:option(Value, "relay_label", translate("节点标签"))
-label.placeholder = "Germany"
-label.description = translate("可选筛选条件；建议 Relay ID、国家代码、标签三者只设置一个。")
+local directory_status = s:option(DummyValue, "_directory_status", translate("真实节点目录"))
+directory_status.rawhtml = false
+function directory_status.cfgvalue()
+    if not data then return directory_error end
+    return string.format(translate("已加载 %d 个签名节点；目录更新时间：%s"),
+        tonumber(data.count) or #relays, data.fetched_at or translate("未知"))
+end
 
 local status = s:option(DummyValue, "_status", translate("实际监听状态"))
 status.rawhtml = false
-function status.cfgvalue(self, section)
-    -- /proc/net/tcp reports the kernel's actual LISTEN socket. 0100007F is
-    -- 127.0.0.1 in procfs little-endian hex; ABF9 is port 44025; 0A is LISTEN.
+function status.cfgvalue()
     local listening = sys.call("awk 'NR > 1 && toupper($2) == \"0100007F:ABF9\" && $4 == \"0A\" { found=1 } END { exit(found ? 0 : 1) }' /proc/net/tcp >/dev/null 2>&1") == 0
     if listening then
-        return translate("服务运行中：127.0.0.1:44025（TCP 正在监听）")
+        return translate("运行中：127.0.0.1:44025（内核 TCP LISTEN）")
     end
-    return translate("服务未监听；固定地址 127.0.0.1:44025")
+    return translate("未监听：127.0.0.1:44025；请检查 logread -e openrung")
 end
 
-local endpoint = s:option(DummyValue, "_manual_endpoint", translate("PassWall 手动添加参数"))
+local endpoint = s:option(DummyValue, "_endpoint", translate("PassWall 手动添加"))
 endpoint.rawhtml = false
-function endpoint.cfgvalue(self, section)
-    return "SOCKS5；地址：127.0.0.1；端口：44025；认证：默认无（如自行启用认证则填写对应凭据）"
+function endpoint.cfgvalue()
+    return "SOCKS5 | 127.0.0.1 | 44025"
 end
 
-local pw_note = s:option(DummyValue, "_passwall_note", translate("PassWall 配置说明"))
-pw_note.rawhtml = false
-function pw_note.cfgvalue(self, section)
-    return translate("请在 PassWall / PassWall 2 中手动新增 SOCKS5 节点。OpenRung 上游 TCP、DNS、UDP/QUIC 套接字使用 SO_MARK=0xff 绕过本机透明代理，避免回环；不会暂停 PassWall，也不会读取、创建、修改或切换节点或分流规则。")
+local protection = s:option(DummyValue, "_protection", translate("网络保护"))
+protection.rawhtml = false
+function protection.cfgvalue()
+    return translate("上游 TCP、DNS、UDP/QUIC 使用 SO_MARK=0xff 直连保护；不暂停 PassWall，不读取或修改 PassWall 规则、防火墙、NAT 和默认路由。")
 end
 
-local network_status = s:option(DummyValue, "_network_status", translate("网络检测摘要"))
-network_status.rawhtml = false
-function network_status.cfgvalue(self, section)
-    local value = sys.exec("cat /var/run/openrung-network.status 2>/dev/null")
-    value = value and value:gsub("%s+$", "") or ""
-    return value ~= "" and value or translate("服务启动后检测 LAN/WAN 与默认路由")
-end
-
-local log = s:option(DummyValue, "_log", translate("日志查看命令"))
+local log = s:option(DummyValue, "_log", translate("日志命令"))
 log.rawhtml = false
-function log.cfgvalue(self, section) return "logread -e openrung" end
+function log.cfgvalue()
+    return "logread -e openrung"
+end
 
 return m
