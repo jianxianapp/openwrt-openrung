@@ -213,7 +213,7 @@ func configureSocketProtection(engine *connectcore.Engine) error {
 // configured order used by the protected resolver for DNS failover.
 func parseConfiguredDNSServers(raw string) ([]string, error) {
 	fields := strings.FieldsFunc(raw, func(r rune) bool {
-		return r == '\\n' || r == '\\r' || r == ',' || r == ';' || r == ' ' || r == '\\t'
+		return r == '\n' || r == '\r' || r == ',' || r == ';' || r == ' ' || r == '\t'
 	})
 	servers := make([]string, 0, len(fields))
 	seen := make(map[string]bool)
@@ -418,7 +418,7 @@ func TestProtectedDNSQueryCallsProtector(t *testing.T) {
 }
 
 func TestParseConfiguredDNSServers(t *testing.T) {
-	got, err := parseConfiguredDNSServers("223.5.5.5\\n223.6.6.6\\n119.29.29.29\\n119.28.28.28")
+	got, err := parseConfiguredDNSServers("223.5.5.5\n223.6.6.6\n119.29.29.29\n119.28.28.28")
 	if err != nil { t.Fatal(err) }
 	want := []string{"223.5.5.5", "223.6.6.6", "119.29.29.29", "119.28.28.28"}
 	if !reflect.DeepEqual(got, want) { t.Fatalf("got %v, want %v", got, want) }
