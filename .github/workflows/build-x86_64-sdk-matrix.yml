@@ -178,7 +178,8 @@ jobs:
             connectcore/client/singbox_config.go \
             connectcore/engine.go \
             connectcore/client/openwrt_dns_failover_test.go
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch ./connectcore/client ./connectcore
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
+          (cd connectcore && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
 
       - name: Build OpenRung Linux amd64 client
         working-directory: upstream
