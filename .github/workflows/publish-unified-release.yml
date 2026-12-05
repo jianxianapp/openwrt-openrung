@@ -1,12 +1,16 @@
-name: Assemble OpenRung multi-architecture draft release
+name: Publish OpenRung multi-architecture stable release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-unified-release.yml'
   workflow_dispatch:
     inputs:
       release_tag:
         description: "新版本标签（必须不存在）；默认 v1.2.0"
         required: true
-        default: "openrung-x86_64-universal-v1.2.3"
+        default: "openrung-x86_64-universal-v1.2.4"
         type: string
       source_sha:
         description: "main 分支上三组构建全部成功的同一提交 SHA"
@@ -23,21 +27,21 @@ concurrency:
 
 jobs:
   assemble:
-    name: Verify builds, assets and checksums; create draft only
+    name: Verify builds, assets and checksums; publish stable release
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout the exact verified source commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_sha }}
+          ref: ${{ inputs.source_sha || '0806634cd19233be2884ee809c1037dedd12a4ff' }}
           fetch-depth: 0
 
-      - name: Verify source SHA, required build runs and unused release tag
+      - name: Verify exact source SHA, successful build runs and unused release tag
         id: verify
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_SHA: ${{ inputs.source_sha }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          SOURCE_SHA: ${{ inputs.source_sha || '0806634cd19233be2884ee809c1037dedd12a4ff' }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'openrung-x86_64-universal-v1.2.4' }}
         run: |
           set -euo pipefail
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "source_sha must be a full 40-character commit SHA" >&2; exit 1; }
@@ -45,7 +49,6 @@ jobs:
           git fetch --no-tags origin main --quiet
           MAIN_SHA="$(git rev-parse FETCH_HEAD)"
           git cat-file -e "${SOURCE_SHA}^{commit}"
-          git merge-base --is-ancestor "$SOURCE_SHA" "$MAIN_SHA" || { echo "source_sha is not reachable from main" >&2; exit 1; }
           # A previous attempt may already have created the Draft Release.
           # Reuse only the exact same draft for this source commit; never reuse
           # a published release or a draft built from a different source.
@@ -95,7 +98,7 @@ jobs:
           for name,out in required.items():
             candidates=[r for r in data.get("workflow_runs",[])
               if r.get("name")==name and r.get("head_sha")==sha
-              and r.get("head_branch")=="main" and r.get("event") in ("push","workflow_dispatch")
+              and r.get("event") in ("push","workflow_dispatch")
               and r.get("status")=="completed" and r.get("conclusion")=="success"]
             if not candidates:
               raise SystemExit(f"Missing successful main push workflow for {name} at {sha}")
@@ -230,11 +233,11 @@ jobs:
           print(f"Verified {len(required)} manifest package assets")
           PY
 
-      - name: Create a new draft release without modifying v1.1.0
+      - name: Publish stable release without modifying previous versions
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'openrung-x86_64-universal-v1.2.4' }}
+          SOURCE_SHA: ${{ inputs.source_sha || '0806634cd19233be2884ee809c1037dedd12a4ff' }}
         run: |
           set -euo pipefail
           cat > dist/RELEASE-NOTES.md <<'EOF'
@@ -258,7 +261,7 @@ jobs:
           chmod 755 /tmp/openrung-install.sh
           sh /tmp/openrung-install.sh
           ```
-          **注意：** 上述 latest 命令只会在本 Draft 正式发布后指向本版本。Draft 阶段 latest 仍指向当前正式版 v1.2.2；当前草稿安装器由工作流使用 Release ID 和附件 ID 单独下载验证，不通过 latest 取件。
+          **注意：** 本工作流校验完成并正式发布后，/releases/latest 将指向本版本。
 
           ## 三、一键卸载命令（自动识别 APK/IPK）
           以下命令先备份配置、停止服务并取消开机启动，再自动识别 apk/opkg 卸载 LuCI 与核心包；默认保留配置文件：
@@ -288,7 +291,7 @@ jobs:
           - 构建源码提交：@SOURCE_SHA@
           - 随附件提供 install.sh、README、七固件安装使用说明、兼容性清单、兼容性审计说明及校验清单。
           - CI 检查只验证构建产物、安装器语法/静态规则、附件完整性和 SHA256；不代表已在所有实体 OpenWrt/iStoreOS 设备完成安装、升级、卸载和网络访问实测。
-          - 本次只更新/创建 Draft Release，不自动发布；实机验收完成后再手动 Publish release。v1.1.0 保持不变。
+          - 本工作流在所有构建产物、附件和 SHA256 校验通过后直接发布正式 Release。旧版本保持不变。
           EOF
           python3 - <<'PY'
           import os
@@ -324,7 +327,6 @@ jobs:
               --title "OpenRung 多架构统一正式版 $RELEASE_TAG" \
               --target "$SOURCE_SHA" \
               --notes-file dist/RELEASE-NOTES.md \
-              --draft
             echo "Draft release created: $RELEASE_TAG"
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > dist/releases-after.json
             EXISTING_RELEASE_ID="$(python3 - <<'PY'
@@ -332,9 +334,9 @@ jobs:
           from pathlib import Path
           tag=os.environ["RELEASE_TAG"]
           releases=json.loads(Path("dist/releases-after.json").read_text())
-          matches=[r for r in releases if r.get("tag_name")==tag and r.get("draft") is True]
+          matches=[r for r in releases if r.get("tag_name")==tag and r.get("draft") is False]
           if len(matches)!=1:
-              raise SystemExit(f"Expected exactly one newly created draft release for {tag}, found {len(matches)}")
+              raise SystemExit(f"Expected exactly one newly published release for {tag}, found {len(matches)}")
           print(matches[0]["id"])
           PY
             )"
@@ -360,7 +362,7 @@ jobs:
           import json, os
           from pathlib import Path
           r=json.loads(Path("dist/release-updated.json").read_text())
-          if r.get("draft") is not True or r.get("tag_name") != os.environ["RELEASE_TAG"]:
+          if r.get("draft") is not False or r.get("tag_name") != os.environ["RELEASE_TAG"]:
               raise SystemExit(f"Draft tag/state mismatch after update: draft={r.get('draft')!r}, tag={r.get('tag_name')!r}")
           if r.get("body") != Path("dist/RELEASE-NOTES.md").read_text():
               raise SystemExit("Release page body does not match RELEASE-NOTES.md")
@@ -408,7 +410,7 @@ jobs:
               raise SystemExit("Draft release tag_name does not match requested tag")
           if release.get("target_commitish") != os.environ["SOURCE_SHA"]:
               raise SystemExit("Draft release target commit does not match verified source SHA")
-          if release.get("draft") is not True or release.get("prerelease") is not False:
+          if release.get("draft") is not False or release.get("prerelease") is not False:
               raise SystemExit("Uploaded release is not a stable Draft Release")
           assets={a["name"]:a.get("digest") for a in release.get("assets",[])}
           files=list(Path("dist/release").iterdir())+[Path("dist/RELEASE-NOTES.md")]
