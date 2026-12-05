@@ -144,10 +144,12 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"os"
+	"os/exec"
 	"strings"
 	"syscall"
 
@@ -174,9 +176,9 @@ func (p linuxSocketProtector) Protect(fd int32) bool {
 	return setter(int(fd), openRungDirectMark) == nil
 }
 
-// configureSocketProtection is called before Engine.Start. No nameserver means
-// no protected resolver, so refusing startup is safer than silently using the
-// libc/platform resolver and leaking DNS through the policy-routed path.
+// configureSocketProtection runs before Engine.Start. It resolves upstream
+// DNS from both netifd (the authoritative OpenWrt interface state) and
+// resolver files. It still fails closed if no non-loopback upstream is found.
 func configureSocketProtection(engine *connectcore.Engine) error {
 	servers, err := physicalDNSServers(
 		"/tmp/resolv.conf.d/resolv.conf.auto",
@@ -187,17 +189,79 @@ func configureSocketProtection(engine *connectcore.Engine) error {
 		return err
 	}
 	if len(servers) == 0 {
-		return errors.New("no non-loopback physical DNS nameserver found; refusing an unprotected DNS fallback")
+		return errors.New("no non-loopback physical DNS nameserver found in netifd or resolver configuration; refusing an unprotected DNS fallback")
 	}
 	engine.SocketProtector = linuxSocketProtector{}
 	engine.SetDNSServers(servers)
 	return nil
 }
 
+type netifdDump struct {
+	Interfaces []struct {
+		Name      string   `json:"interface"`
+		Up        bool     `json:"up"`
+		Device    string   `json:"device"`
+		L3Device  string   `json:"l3_device"`
+		DNSServer []string `json:"dns-server"`
+	} `json:"interface"`
+}
+
+func netifdPhysicalDNSServers() ([]string, error) {
+	output, err := exec.Command("ubus", "call", "network.interface", "dump").Output()
+	if err != nil {
+		return nil, fmt.Errorf("query netifd DNS state via ubus: %w", err)
+	}
+	var dump netifdDump
+	if err := json.Unmarshal(output, &dump); err != nil {
+		return nil, fmt.Errorf("decode netifd interface dump: %w", err)
+	}
+	var servers []string
+	seen := make(map[string]bool)
+	for _, iface := range dump.Interfaces {
+		if !iface.Up || iface.Name == "loopback" || iface.Device == "lo" || iface.L3Device == "lo" {
+			continue
+		}
+		for _, value := range iface.DNSServer {
+			ip := net.ParseIP(value)
+			if ip == nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() {
+				continue
+			}
+			value = ip.String()
+			if !seen[value] {
+				seen[value] = true
+				servers = append(servers, value)
+			}
+		}
+	}
+	return servers, nil
+}
+
 func physicalDNSServers(paths ...string) ([]string, error) {
 	seen := make(map[string]bool)
 	var servers []string
 	var readErr error
+	add := func(value string) {
+		ip := net.ParseIP(value)
+		if ip == nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() {
+			return
+		}
+		value = ip.String()
+		if !seen[value] {
+			seen[value] = true
+			servers = append(servers, value)
+		}
+	}
+
+	// netifd reports per-interface upstream DNS even when dnsmasq has made
+	// /etc/resolv.conf point at 127.0.0.1. This is the primary OpenWrt source.
+	if upstream, err := netifdPhysicalDNSServers(); err != nil {
+		readErr = errors.Join(readErr, err)
+	} else {
+		for _, value := range upstream {
+			add(value)
+		}
+	}
+
 	for _, path := range paths {
 		f, err := os.Open(path)
 		if err != nil {
@@ -209,17 +273,8 @@ func physicalDNSServers(paths ...string) ([]string, error) {
 		scanner := bufio.NewScanner(f)
 		for scanner.Scan() {
 			fields := strings.Fields(strings.SplitN(scanner.Text(), "#", 2)[0])
-			if len(fields) < 2 || fields[0] != "nameserver" {
-				continue
-			}
-			ip := net.ParseIP(fields[1])
-			if ip == nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() {
-				continue
-			}
-			value := ip.String()
-			if !seen[value] {
-				seen[value] = true
-				servers = append(servers, value)
+			if len(fields) >= 2 && fields[0] == "nameserver" {
+				add(fields[1])
 			}
 		}
 		if err := scanner.Err(); err != nil {
@@ -233,6 +288,7 @@ func physicalDNSServers(paths ...string) ([]string, error) {
 	return servers, nil
 }
 ''')
+
 
 write_new("cmd/client/socket_protection_other.go", r'''//go:build !linux
 
