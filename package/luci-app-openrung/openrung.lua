@@ -36,14 +36,11 @@ label.description = translate("可选筛选条件；建议 Relay ID、国家代�
 local status = s:option(DummyValue, "_status", translate("实际监听状态"))
 status.rawhtml = false
 function status.cfgvalue(self, section)
-    local command = "ss -H -lnt 2>/dev/null | awk '$4 ~ /:44025$/ {print $4}'"
-    local listening_address = sys.exec(command)
-    if not listening_address or listening_address == "" then
-        command = "netstat -lnt 2>/dev/null | awk '$4 ~ /:44025$/ {print $4}'"
-        listening_address = sys.exec(command)
-    end
-    if listening_address and listening_address ~= "" then
-        return translate("正在监听：") .. (listening_address:gsub("%s+$", "")) .. "（固定端口 44025）"
+    -- /proc/net/tcp reports the kernel's actual LISTEN socket. 0100007F is
+    -- 127.0.0.1 in procfs little-endian hex; AC39 is port 44025; 0A is LISTEN.
+    local listening = sys.call("awk 'NR > 1 && toupper($2) == \"0100007F:AC39\" && $4 == \"0A\" { found=1 } END { exit(found ? 0 : 1) }' /proc/net/tcp >/dev/null 2>&1") == 0
+    if listening then
+        return translate("服务运行中：127.0.0.1:44025（TCP 正在监听）")
     end
     return translate("服务未监听；固定地址 127.0.0.1:44025")
 end
