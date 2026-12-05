@@ -11,10 +11,12 @@ on:
   pull_request:
     paths:
       - "package/**"
+      - "scripts/**"
       - ".github/workflows/build.yml"
   push:
     paths:
       - "package/**"
+      - "scripts/**"
       - "!package/luci-app-webrtc-guard/**"
       - "README.md"
       - ".github/workflows/build.yml"
@@ -133,7 +135,7 @@ jobs:
             package/openrung-client/openrung.config \
             work/client/etc/config/openrung
 
-          # Preserve user settings (enabled flag and custom proxy port) on upgrades.
+          # Preserve enabled/deployment/relay preferences; listener is fixed at 127.0.0.1:44025.
           printf '/etc/config/openrung\\n' > work/client/CONTROL/conffiles
 
           install -m 0755 \
