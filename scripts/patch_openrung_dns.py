@@ -76,12 +76,12 @@ replace("connectcore/engine.go",
 \t}
 \ts.applySplitTunnel(&input)""")
 
-// The Linux direct-WAN patch runs before this script and adds context/punchcore
-// imports. Match only the standard-library import sequence, which remains stable.
+# The Linux direct-WAN patch runs before this script and adds context/punchcore
+# imports. Match only the standard-library import sequence, which remains stable.
 replace("cmd/client/host.go",
 """\t"errors"
 \t"runtime"
-\t"time" """.trimEnd(),
+\t"time" """.rstrip(),
 """\t"errors"
 \t"net"
 \t"os"
