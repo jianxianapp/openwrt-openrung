@@ -31,29 +31,34 @@ jobs:
           merge-multiple: true
           path: release-assets
 
-      - name: Verify release payload
+      - name: Verify and stage x86_64 release payload
         shell: bash
         run: |
           set -euo pipefail
           test -d release-assets
-          find release-assets -maxdepth 1 -type f -print
-          COUNT="$(find release-assets -maxdepth 1 -type f \( -name '*.ipk' -o -name '*.apk' \) | wc -l)"
-          test "$COUNT" -eq 10
-          if find release-assets -maxdepth 1 -type f | grep -Eiq 'arm|aarch64'; then
+          mkdir -p final-release
+          expected=(
+            "openrung-openwrt-23.05.6-x86_64-bundle.zip"
+            "openrung-openwrt-24.10.8-x86_64-bundle.zip"
+            "openrung-openwrt-25.12.6-x86_64-bundle.zip"
+            "openrung-openwrt-25.12-SNAPSHOT-x86_64-bundle.zip"
+            "openrung-immortalwrt-25.12.2-x86_64-bundle.zip"
+          )
+          for name in "${expected[@]}"; do
+            file="release-assets/$name"
+            test -s "$file"
+            unzip -t "$file"
+            cp "$file" final-release/
+          done
+          COUNT="$(find final-release -maxdepth 1 -type f -name '*-x86_64-bundle.zip' | wc -l)"
+          test "$COUNT" -eq 5
+          if find final-release -maxdepth 1 -type f | grep -Eiq 'arm|aarch64'; then
             echo "ARM artifact detected; refusing to publish." >&2
             exit 1
           fi
-          for f in release-assets/*.ipk; do
-            [ -e "$f" ] || continue
-            gzip -t "$f"
-          done
-          # OpenWrt 25.12 APKv3 uses the ADB container format (magic: ADBd),
-          # not gzip/tar. Verify its native four-byte signature.
-          for f in release-assets/*.apk; do
-            [ -e "$f" ] || continue
-            MAGIC="$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')"
-            test "$MAGIC" = "41444264"
-          done
+          (cd final-release && sha256sum *.zip > SHA256SUMS)
+          echo "Verified x86_64 release files:"
+          ls -lh final-release
 
       - name: Create immutable GitHub Release
         env:
@@ -68,7 +73,7 @@ jobs:
             echo "Release $TAG already exists; refusing to overwrite it." >&2
             exit 1
           fi
-          gh release create "$TAG" release-assets/* \
+          gh release create "$TAG" final-release/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$SOURCE_SHA" \
             --title "OpenRung x86_64 v1.2.5" \
