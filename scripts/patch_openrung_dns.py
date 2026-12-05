@@ -130,4 +130,62 @@ func TestOpenWrtTCPDNSFailoverSingleServer(t *testing.T) {
     if dns["final"] != "dns-0" { t.Fatalf("single server final mismatch: %#v", dns["final"]) }
 }
 """, encoding="utf-8")
+
+# Publish CONNECTED only after TUN DNS setup/recovery has completed. Previously
+# promote published StatusConnected before applyProxy/applyTunnelDNS, allowing
+# observers to see a connected session while leftover DNS recovery was still
+# pending. This also made the recovery ordering test race the setup goroutine.
+replace("connectcore/engine.go",
+"""	s.mu.Lock()
+	if conn.disconnecting || ctx.Err() != nil {
+		s.mu.Unlock()
+		res.teardown()
+		return false
+	}
+	conn.active = res
+	conn.activeRelayID = res.relay.ID
+	// The session's epoch baseline is the CANDIDATE's, captured before its
+	// attempt dialed anything: an epoch that predates the attempt never
+	// retires it (the mobile monitors' fresh per-session baseline), while one
+	// that landed between the transport's dial and this promote is still
+	// pending and retires or health-checks the fresh session — its sockets
+	// may be bound to the network that just died.
+	conn.handledNetEpoch = res.netEpoch
+	s.markConnectedLocked(label, recent)
+	s.mu.Unlock()
+
+	s.applyProxy(conn, res.proxyPort)""",
+"""	s.mu.Lock()
+	if conn.disconnecting || ctx.Err() != nil {
+		s.mu.Unlock()
+		res.teardown()
+		return false
+	}
+	conn.active = res
+	conn.activeRelayID = res.relay.ID
+	// The session's epoch baseline is the CANDIDATE's, captured before its
+	// attempt dialed anything: an epoch that predates the attempt never
+	// retires it (the mobile monitors' fresh per-session baseline), while one
+	// that landed between the transport's dial and this promote is still
+	// pending and retires or health-checks the fresh session — its sockets
+	// may be bound to the network that just died.
+	conn.handledNetEpoch = res.netEpoch
+	s.mu.Unlock()
+
+	// Finish OS proxy/DNS setup before publishing CONNECTED. In TUN mode this
+	// includes restoring any leftover crash-recovery DNS snapshot and applying
+	// this session's tunnel DNS. Disconnect may race this work; recheck before
+	// publishing and restore the setting if the session was cancelled.
+	s.applyProxy(conn, res.proxyPort)
+
+	s.mu.Lock()
+	if conn.disconnecting || ctx.Err() != nil {
+		s.mu.Unlock()
+		s.releaseProxy(conn)
+		res.teardown()
+		return false
+	}
+	s.markConnectedLocked(label, recent)
+	s.mu.Unlock()""")
+
 print("OpenWrt private TCP DNS failover patch and regression tests applied")
