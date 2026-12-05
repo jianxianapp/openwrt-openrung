@@ -254,6 +254,54 @@ logread -e openrung | tail -50
 - 节点筛选支持国家代码、Relay ID、Relay Label；全部留空时由官方引擎自动选择。
 - 进程运行或本地端口监听只证明本地服务已启动，不能单独证明远端节点已连接；还需进行实际网络访问测试。
 
+## 升级方法
+
+升级前先备份配置，再重新执行本页顶部的一键安装命令。安装器仍固定使用 v1.1.0 Release，并按当前设备重新识别匹配包；升级只重启 OpenRung，不暂停或重启 PassWall，也不修改 PassWall 规则、防火墙、NAT 或策略路由。
+
+```sh
+[ ! -f /etc/config/openrung ] || cp -p /etc/config/openrung "/root/openrung.config.backup.$(date +%Y%m%d-%H%M%S)"
+rm -f /tmp/openrung-install.sh
+wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh
+chmod 755 /tmp/openrung-install.sh
+sh /tmp/openrung-install.sh
+```
+
+## 故障排查
+
+GitHub 下载失败时，先检查 DNS、HTTPS、CA 证书和系统时间：
+
+```sh
+date
+nslookup github.com
+wget -S -O /tmp/openrung-readme-test https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/README.md
+```
+
+包管理器索引或依赖解析失败时，根据设备实际包管理器执行其中一条：
+
+```sh
+opkg update
+# 或者（OpenWrt 25.12 / APK 固件）
+apk update
+```
+
+服务未启动或端口未监听时收集以下信息：
+
+```sh
+/etc/init.d/openrung status
+ubus call service list '{"name":"openrung"}'
+ss -lntp 2>/dev/null || netstat -lntp 2>/dev/null
+logread -e openrung | tail -100
+uname -m
+cat /etc/openwrt_release
+cat /etc/os-release 2>/dev/null
+command -v apk || true
+command -v opkg || true
+opkg print-architecture 2>/dev/null || true
+apk --print-arch 2>/dev/null || true
+```
+
+**安全处理：** SHA256 校验失败、Release 资产缺失、固件识别不明确、架构/ABI/包管理器不匹配时必须停止。不要跳过校验，不要使用 `--force-architecture` 或 `--force-depends`，也不要跨 APK/IPK 或跨架构混装。
+
 ## 一键卸载（APK / IPK 自动识别）
 
 适用于本项目已安装的 x86_64、ARM64、ARMv7 版本。请以 root 用户通过 SSH 登录路由器，完整复制下面整段命令执行。脚本会自动识别 `apk` 或 `opkg`，先备份配置，再停止服务、取消开机启动，卸载 LuCI 和核心包，并检查残留。默认保留配置和备份。
