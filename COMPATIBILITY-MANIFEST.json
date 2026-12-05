@@ -279,9 +279,9 @@
   "version_branch_rules": {
     "OpenWrt x86_64": [
       {
-        "release_pattern": "23.05.x",
+        "release_pattern": "23.05.x and 23.05-SNAPSHOT",
         "package_manager": "opkg",
-        "build_baseline": "23.05.6",
+        "build_baseline": "23.05.6 SDK (same-branch snapshot compatibility)",
         "package_format": "ipk"
       },
       {
