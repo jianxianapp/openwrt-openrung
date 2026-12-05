@@ -57,6 +57,8 @@ jobs:
             exit 1
           fi
           (cd final-release && sha256sum *.zip > SHA256SUMS)
+          cp install.sh final-release/install.sh
+          sh -n final-release/install.sh
           echo "Verified x86_64 release files:"
           ls -lh final-release
 
@@ -68,7 +70,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="openrung-x86_64-universal-v1.2.5"
+          TAG="openrung-x86_64-universal-v1.2.6"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists; refusing to overwrite it." >&2
             exit 1
@@ -76,11 +78,11 @@ jobs:
           gh release create "$TAG" final-release/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$SOURCE_SHA" \
-            --title "OpenRung x86_64 v1.2.5" \
-            --notes "正式版 v1.2.5（仅 x86_64）。
+            --title "OpenRung x86_64 v1.2.6" \
+            --notes "正式版 v1.2.6（仅 x86_64）。
 
           构建来源：$SOURCE_SHA
           Actions 构建运行：$RUN_ID
 
           包含 OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT，以及 ImmortalWrt 25.12.2 的 x86_64 软件包。
-          本版本不包含 ARM 软件包。"
+          本版本不包含 ARM 软件包。\n          附带 install.sh：自动识别固件并下载对应 ZIP 整包，先校验 SHA256，再解压并安装核心包与 LuCI 包。"
