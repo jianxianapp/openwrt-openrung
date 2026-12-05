@@ -33,9 +33,15 @@ endef
 define Package/openrung-client/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
-# Remove the obsolete user-configurable listener port from upgrades.
-uci -q delete openrung.main.proxy_port
-uci -q commit openrung
+# Remove obsolete settings from older builds. Listener stays fixed at 127.0.0.1:44025.
+changed=0
+for option in proxy_port passwall_guard passwall_service log_file; do
+  if uci -q get "openrung.main.$option" >/dev/null 2>&1; then
+    uci -q delete "openrung.main.$option"
+    changed=1
+  fi
+done
+[ "$changed" -eq 0 ] || uci -q commit openrung
 if [ -x /etc/init.d/openrung ]; then
   /etc/init.d/openrung enable
   if [ "$$(uci -q get openrung.main.enabled)" = "1" ]; then
