@@ -34,7 +34,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('openrung-pr-{0}-{1}', github.workflow, github.event.pull_request.number) || 'openrung-unified-release' }}
+  # Serialize only formal draft-release uploads; ordinary ARM APK builds stay independent.
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && 'openrung-unified-release' || 'openrung-arm-apk-build' }}
   cancel-in-progress: false
 
 jobs:
