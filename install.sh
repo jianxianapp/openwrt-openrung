@@ -5,7 +5,8 @@ set -eu
 
 REPO="mengxianbo/openwrt-openrung"
 TAG=""
-API_URL="https://api.github.com/repos/${REPO}/releases/latest"
+DEFAULT_TAG="openrung-x86_64-universal-v1.1.0"
+API_URL="https://api.github.com/repos/${REPO}/releases/tags/${DEFAULT_TAG}"
 BASE=""
 WORK="/tmp/openrung-install"
 PORT="44025"
@@ -324,20 +325,20 @@ fi
 [ "$PM" = "$EXPECT_PM" ] || die "当前包管理器 $PM 与所选包要求的 $EXPECT_PM 不一致。"
 
 # 自动获取 GitHub 最新稳定正式版，并再次验证 Release 元数据。
-say "正在获取 GitHub 最新正式版"
-download "$API_URL" /tmp/openrung-release-info.json || die "无法获取最新正式版信息；已停止安装。"
+say "正在获取指定的八固件统一正式版：$DEFAULT_TAG"
+download "$API_URL" /tmp/openrung-release-info.json || die "无法获取指定的八固件统一正式版信息；已停止安装。"
 # 解析顶层字段，不依赖精简固件未必预装的 jsonfilter。
 RELEASE_TAG="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
 PRERELEASE="$(sed -n 's/.*"prerelease"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
 DRAFT="$(sed -n 's/.*"draft"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' /tmp/openrung-release-info.json | head -n 1)"
-[ -n "$RELEASE_TAG" ] || die "GitHub 最新正式版响应缺少 tag_name；已停止安装。"
+[ "$RELEASE_TAG" = "$DEFAULT_TAG" ] || die "Release 标签与指定版本不一致；已停止安装。"
 case "$RELEASE_TAG" in */*|*..*) die "GitHub 返回了不安全的 Release 标签：$RELEASE_TAG" ;; esac
-[ "$PRERELEASE" = "false" ] || die "最新 Release 是预发布版或无法确认状态；已停止安装。"
-[ "$DRAFT" = "false" ] || die "最新 Release 是草稿或无法确认状态；已停止安装。"
+[ "$PRERELEASE" = "false" ] || die "指定 Release 是预发布版或无法确认状态；已停止安装。"
+[ "$DRAFT" = "false" ] || die "指定 Release 是草稿或无法确认状态；已停止安装。"
 TAG="$RELEASE_TAG"
 rm -f /tmp/openrung-release-info.json
 BASE="https://github.com/${REPO}/releases/download/${TAG}"
-say "已选择最新稳定正式版：$TAG"
+say "已选择固定正式版：$TAG"
 say "识别固件：$FW"
 say "系统版本：$RELEASE"
 say "系统架构：$ARCH"
