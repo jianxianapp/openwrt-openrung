@@ -10,15 +10,17 @@ enabled.rmempty = false
 enabled.default = "1"
 enabled.description = translate("后台自动发现、连接和切换可用节点，无需手动选择。")
 
-local dns = s:option(DynamicList, "dns_server", translate("OpenRung 独立 DNS"))
-dns.datatype = "ipaddr"
-dns.rmempty = false
-dns.default = { "223.5.5.5", "223.6.6.6", "119.29.29.29", "119.28.28.28" }
-dns:value("223.5.5.5", "阿里 DNS 主")
-dns:value("223.6.6.6", "阿里 DNS 备")
-dns:value("119.29.29.29", "DNSPod 主")
-dns:value("119.28.28.28", "DNSPod 备")
-dns.description = translate("仅供 OpenRung 使用；不会修改系统 DNS 或 PassWall DNS。")
+local dns_primary = s:option(Value, "dns_primary", translate("OpenRung 独立 DNS 主服务器"))
+dns_primary.datatype = "ipaddr"
+dns_primary.rmempty = false
+dns_primary.default = "1.1.1.1"
+dns_primary.description = translate("仅供 OpenRung 自身查询使用；不会修改系统 DNS、DHCP 或 PassWall。")
+
+local dns_secondary = s:option(Value, "dns_secondary", translate("OpenRung 独立 DNS 备用服务器"))
+dns_secondary.datatype = "ipaddr"
+dns_secondary.rmempty = false
+dns_secondary.default = "8.8.8.8"
+dns_secondary.description = translate("主 DNS 失败时自动切换；主 DNS 恢复后重新优先使用主 DNS。")
 
 local status = s:option(DummyValue, "_status", translate("运行状态"))
 status.rawhtml = false
