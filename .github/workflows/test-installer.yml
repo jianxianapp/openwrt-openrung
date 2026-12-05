@@ -32,21 +32,27 @@ jobs:
               data = json.load(f)
           rules = data["version_branch_rules"]["OpenWrt x86_64"]
           expected = {
-              ("23.05.x", "opkg", "23.05.6", "ipk"),
-              ("24.10.x", "opkg", "24.10.8", "ipk"),
-              ("25.12.x", "apk", "25.12.6", "apk"),
+              "23.05": ("opkg", "23.05.6", "ipk"),
+              "24.10": ("opkg", "24.10.8", "ipk"),
+              "25.12": ("apk", "25.12.6", "apk"),
           }
-          actual = {
-              (x["release_pattern"], x["package_manager"], x["build_baseline"], x["package_format"])
-              for x in rules
-          }
+          actual = {}
+          for rule in rules:
+              pattern = rule["release_pattern"]
+              branch = pattern.split(".", 2)[0] + "." + pattern.split(".", 2)[1]
+              actual[branch] = (
+                  rule["package_manager"],
+                  rule["build_baseline"].split()[0],
+                  rule["package_format"],
+              )
           assert actual == expected, (actual, expected)
+          assert "23.05-SNAPSHOT" in rules[0]["release_pattern"], rules[0]
           PY
       - name: Guard fixed listener and branch mappings
         run: |
           grep -Fq 'PORT="44025"' install.sh
           grep -Fq 'opkg:24.10.*) FW="openwrt-24.10.8"' install.sh
-          grep -Fq 'opkg:23.05.*) FW="openwrt-23.05.6"' install.sh
+          grep -Fq 'opkg:23.05.*|opkg:23.05-SNAPSHOT*) FW="openwrt-23.05.6"' install.sh
           grep -Fq 'apk:25.12.*) FW="openwrt-25.12.6"' install.sh
           if grep -Eq 'uci set openrung\.main\.proxy_port=' install.sh; then
             echo "Installer must not expose or rewrite the fixed listener port" >&2
