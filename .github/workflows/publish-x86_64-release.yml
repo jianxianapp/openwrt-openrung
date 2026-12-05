@@ -22,6 +22,11 @@ jobs:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
     steps:
+      - name: Checkout verified installer source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
       - name: Download x86_64 build artifacts only
         uses: actions/download-artifact@v4
         with:
