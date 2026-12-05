@@ -119,8 +119,8 @@ jobs:
             echo "Trying SDK source: ${url}"
             rm -f "${SDK_TMP}"
             if curl --fail --location --silent --show-error \
-              --retry 2 --retry-all-errors --retry-delay 5 --retry-max-time 90 \
-              --connect-timeout 30 --max-time 900 \
+              --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 180 \
+              --connect-timeout 30 --max-time 1200 \
               --output "${SDK_TMP}" "${url}"; then
               if echo "${SDK_SHA256}  ${SDK_TMP}" | sha256sum -c -; then
                 downloaded=1
@@ -177,7 +177,6 @@ jobs:
             internal/punch/socket_protection_test.go \
             connectcore/client/singbox_config.go \
             connectcore/engine.go \
-            cmd/client/host.go \
             connectcore/client/openwrt_dns_failover_test.go
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch ./connectcore/client ./connectcore
 
