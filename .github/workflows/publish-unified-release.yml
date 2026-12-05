@@ -233,7 +233,7 @@ jobs:
           print(f"Verified {len(required)} manifest package assets")
           PY
 
-      - name: Publish stable release without modifying previous versions
+      - name: Create and publish stable release without modifying previous versions
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag || 'openrung-x86_64-universal-v1.2.4' }}
@@ -243,7 +243,7 @@ jobs:
           cat > dist/RELEASE-NOTES.md <<'EOF'
           # OpenRung 多架构统一正式版 @RELEASE_TAG@
 
-          本版本由同一 main 提交的 x86_64、ARM64、ARMv7 构建矩阵生成。安装包、兼容性清单和 SHA256 校验文件均随本 Release 提供。
+          本版本由同一源码提交的 x86_64、ARM64、ARMv7 构建矩阵生成。安装包、兼容性清单和 SHA256 校验文件均随本 Release 提供。
 
           ## 一、架构与固件兼容范围
           - **x86_64**：OpenWrt 23.05.6（IPK）、24.10.8（IPK）、25.12.6（APK）、25.12-SNAPSHOT（APK）；ImmortalWrt 25.12.2（APK）；LEDE（IPK）、iStoreOS/KWRT/X-WRT（APK）对应构建包。
@@ -326,8 +326,8 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --title "OpenRung 多架构统一正式版 $RELEASE_TAG" \
               --target "$SOURCE_SHA" \
-              --notes-file dist/RELEASE-NOTES.md \
-            echo "Draft release created: $RELEASE_TAG"
+              --notes-file dist/RELEASE-NOTES.md
+            echo "Published stable release: $RELEASE_TAG"
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > dist/releases-after.json
             EXISTING_RELEASE_ID="$(python3 - <<'PY'
           import json, os
