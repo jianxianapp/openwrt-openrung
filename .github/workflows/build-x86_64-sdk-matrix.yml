@@ -161,6 +161,7 @@ jobs:
           python3 scripts/patch_openrung_linux_direct.py upstream
           python3 scripts/patch_openrung_directory.py upstream
           cd upstream
+          python3 ../scripts/patch_openrung_dns.py
           gofmt -w \
             cmd/client/host.go \
             cmd/client/headless.go \
@@ -173,8 +174,12 @@ jobs:
             internal/enginepunch/enginepunch.go \
             internal/punch/session.go \
             internal/punch/socket_protection.go \
-            internal/punch/socket_protection_test.go
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
+            internal/punch/socket_protection_test.go \
+            connectcore/client/singbox_config.go \
+            connectcore/engine.go \
+            cmd/client/host.go \
+            connectcore/client/openwrt_dns_failover_test.go
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch ./connectcore/client ./connectcore
 
       - name: Build OpenRung Linux amd64 client
         working-directory: upstream
