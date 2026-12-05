@@ -37,8 +37,8 @@ local status = s:option(DummyValue, "_status", translate("实际监听状态"))
 status.rawhtml = false
 function status.cfgvalue(self, section)
     -- /proc/net/tcp reports the kernel's actual LISTEN socket. 0100007F is
-    -- 127.0.0.1 in procfs little-endian hex; AC39 is port 44025; 0A is LISTEN.
-    local listening = sys.call("awk 'NR > 1 && toupper($2) == \"0100007F:AC39\" && $4 == \"0A\" { found=1 } END { exit(found ? 0 : 1) }' /proc/net/tcp >/dev/null 2>&1") == 0
+    -- 127.0.0.1 in procfs little-endian hex; ABF9 is port 44025; 0A is LISTEN.
+    local listening = sys.call("awk 'NR > 1 && toupper($2) == \"0100007F:ABF9\" && $4 == \"0A\" { found=1 } END { exit(found ? 0 : 1) }' /proc/net/tcp >/dev/null 2>&1") == 0
     if listening then
         return translate("服务运行中：127.0.0.1:44025（TCP 正在监听）")
     end
