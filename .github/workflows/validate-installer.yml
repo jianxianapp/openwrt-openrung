@@ -83,10 +83,11 @@ jobs:
           grep -Fq '958a01ba18ae565ba3e9f3467fe0bf7c29a610f671d28b6a63e74421997587b4' .github/workflows/build-x86_64-sdk-matrix.yml
           grep -Fq 'openrung-client-openwrt-25.12-SNAPSHOT.apk' .github/workflows/publish-unified-release.yml
           grep -Fq 'gh release create "$RELEASE_TAG"' .github/workflows/publish-unified-release.yml
-          # x86_64 release publishes immutable ZIP bundles with the tested installer attached.
-          grep -Fq 'openrung-x86_64-universal-v1.2.6' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'cp install.sh final-release/install.sh' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'x86_64-bundle.zip' install.sh
+          # The installer downloads standalone packages from the pinned eight-firmware v1.1.0 release.
+          grep -Fq 'DEFAULT_TAG="openrung-x86_64-universal-v1.1.0"' install.sh
+          grep -Fq 'releases/tags/${DEFAULT_TAG}' install.sh
+          grep -Fq 'fetch "$CLIENT"' install.sh
+          grep -Fq 'fetch "$LUCI"' install.sh
           grep -Fq 'sha256sum -c selected.sha256' install.sh
           grep -Fq -- '--target "$SOURCE_SHA"' .github/workflows/publish-unified-release.yml
           if grep -Fq 'gh release edit' .github/workflows/publish-unified-release.yml; then
