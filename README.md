@@ -23,16 +23,11 @@ sh /tmp/openrung-install.sh
 
 **正式版安装命令：** 上方命令下载仓库主分支安装脚本；脚本固定从「OpenRung 八固件统一正式版 v1.1.0」获取对应固件的软件包，不会因其他测试版或 x86_64 专项 Release 成为 latest 而改变默认安装来源。每次安装或升级前请重新下载，不要重复使用设备上的旧脚本。
 
-**获取主分支安装器（测试当前脚本逻辑）：** 如果需要提前测试刚提交的自适应安装逻辑，可从 main 分支下载脚本：
+**安装器工作方式：** 命令下载仓库 `main` 分支的安装脚本；脚本内部将 Release 标签固定为 `openrung-x86_64-universal-v1.1.0`，不会查询或跟随 GitHub `latest`。因此，更新安装脚本不等于更新软件包版本；默认安装包仍来自 v1.1.0 正式版。每次安装或升级前请重新下载脚本。
 
-```sh
-rm -f /tmp/openrung-install.sh
-wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh
-chmod 755 /tmp/openrung-install.sh
-sh /tmp/openrung-install.sh
-```
+**自动识别与安全停止：** 安装器检测 CPU 架构、固件 ID/版本/描述、系统信息、实际包管理器（APK/OPKG）和软件包 ABI，再选择已构建的匹配包。下载核心包、LuCI 包及 SHA256 清单后，必须先校验通过才安装。固件无法确认、架构/ABI/包管理器不匹配、Release 资产缺失或 SHA256 校验失败时，安装器立即停止，不会猜测包、跨格式混装或强制安装。
 
-注意：主分支测试命令只更新安装器脚本；脚本安装的软件包仍固定从 v1.1.0 正式 Release 下载。新构建资产尚未进入正式 Release 前，不能把主分支脚本视为新版本软件包已经发布。请勿从 Draft Release 下载正式安装包。
+**支持边界：** 当前覆盖本项目构建清单中的 x86_64 固件目标，以及明确列出的 ARM64、ARMv7 小端 ABI；不代表支持所有 OpenWrt 衍生固件、任意历史/未来版本或 MIPS、RISC-V 等未构建架构。实际设备仍须满足包格式和 ABI 要求。
 
 **统一安装入口：** 安装器固定使用「OpenRung 八固件统一正式版 v1.1.0」，再依据设备 CPU 架构、固件 ID/版本/系统描述、ABI 和实际包管理器选择匹配的软件包。官方 OpenWrt x86_64 按稳定分支匹配：23.05.x 使用 23.05 分支 IPK，24.10.x（包括 24.10.3）使用 24.10 分支 IPK，25.12.x 使用 25.12 分支 APK。下载后执行 SHA256 校验；所选资产缺失、校验失败、ABI/包管理器不匹配时会停止，不会强行安装。
 
