@@ -43,12 +43,16 @@ jobs:
             echo "ARM artifact detected; refusing to publish." >&2
             exit 1
           fi
-          # Both OpenWrt IPK and APK packages are archive containers.
-          # Validate their actual archive structure instead of assuming a
-          # magic header that differs between package backends.
-          for f in release-assets/*.ipk release-assets/*.apk; do
+          for f in release-assets/*.ipk; do
             [ -e "$f" ] || continue
-            tar -tzf "$f" >/dev/null
+            gzip -t "$f"
+          done
+          # OpenWrt 25.12 APKv3 uses the ADB container format (magic: ADBd),
+          # not gzip/tar. Verify its native four-byte signature.
+          for f in release-assets/*.apk; do
+            [ -e "$f" ] || continue
+            MAGIC="$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')"
+            test "$MAGIC" = "41444264"
           done
 
       - name: Create immutable GitHub Release
