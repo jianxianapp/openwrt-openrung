@@ -83,7 +83,7 @@ jobs:
               exit 1
             fi
           fi
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=main&per_page=100" > runs.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" > runs.json
           python3 - <<'PY'
           import json, os
           from pathlib import Path
@@ -101,7 +101,7 @@ jobs:
               and r.get("event") in ("push","workflow_dispatch")
               and r.get("status")=="completed" and r.get("conclusion")=="success"]
             if not candidates:
-              raise SystemExit(f"Missing successful main push workflow for {name} at {sha}")
+              raise SystemExit(f"Missing successful build workflow for {name} at {sha}")
             selected[out]=str(max(candidates,key=lambda r:r.get("run_number",0))["id"])
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:
             for k,v in selected.items(): f.write(f"{k}={v}\n")
