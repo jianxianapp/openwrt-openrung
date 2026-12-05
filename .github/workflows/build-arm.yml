@@ -143,6 +143,7 @@ jobs:
         run: |
           set -euxo pipefail
           python3 scripts/patch_openrung_linux_direct.py upstream
+          python3 scripts/patch_openrung_directory.py upstream
           cd upstream
           gofmt -w \
             cmd/client/host.go \
@@ -151,6 +152,8 @@ jobs:
             cmd/client/socket_protection_linux.go \
             cmd/client/socket_protection_other.go \
             cmd/client/socket_protection_linux_test.go \
+            cmd/client/directory_list.go \
+            cmd/client/directory_list_test.go \
             internal/enginepunch/enginepunch.go \
             internal/punch/session.go \
             internal/punch/socket_protection.go \
@@ -177,7 +180,7 @@ jobs:
           BUILD_NAME: ${{ matrix.name }}
         run: |
           set -eux
-          VERSION="0.1.0+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
+          VERSION="1.2.3+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
           CLIENT="openrung-client-${BUILD_NAME}"
           mkdir -p out work/client/usr/libexec work/client/usr/bin work/client/etc/config work/client/etc/init.d work/client/usr/share/openrung work/client/CONTROL work/luci/usr/lib/lua/luci/controller work/luci/usr/lib/lua/luci/model/cbi/openrung work/luci/usr/share/licenses/luci-app-openrung work/luci/CONTROL
 

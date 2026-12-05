@@ -67,6 +67,7 @@ jobs:
         run: |
           set -eux
           python3 scripts/patch_openrung_linux_direct.py upstream
+          python3 scripts/patch_openrung_directory.py upstream
           cd upstream
           gofmt -w \
             cmd/client/host.go \
@@ -75,6 +76,8 @@ jobs:
             cmd/client/socket_protection_linux.go \
             cmd/client/socket_protection_other.go \
             cmd/client/socket_protection_linux_test.go \
+            cmd/client/directory_list.go \
+            cmd/client/directory_list_test.go \
             internal/enginepunch/enginepunch.go \
             internal/punch/session.go \
             internal/punch/socket_protection.go \
@@ -112,7 +115,7 @@ jobs:
         run: |
           set -eux
 
-          VERSION="0.1.0+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
+          VERSION="1.2.3+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
 
           mkdir -p out \
             work/client/usr/bin \

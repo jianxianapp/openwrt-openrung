@@ -6,7 +6,7 @@ on:
       release_tag:
         description: "新版本标签（必须不存在）；默认 v1.2.0"
         required: true
-        default: "openrung-x86_64-universal-v1.2.0"
+        default: "openrung-x86_64-universal-v1.2.3"
         type: string
       source_sha:
         description: "main 分支上三组构建全部成功的同一提交 SHA"
@@ -258,7 +258,7 @@ jobs:
           chmod 755 /tmp/openrung-install.sh
           sh /tmp/openrung-install.sh
           ```
-          **注意：** 上述 latest 命令只会在本 Draft 正式发布后指向本版本。Draft 阶段 latest 仍指向旧正式版 v1.1.0；当前草稿安装器由工作流使用 Release ID 和附件 ID 单独下载验证，不通过 latest 取件。
+          **注意：** 上述 latest 命令只会在本 Draft 正式发布后指向本版本。Draft 阶段 latest 仍指向当前正式版 v1.2.2；当前草稿安装器由工作流使用 Release ID 和附件 ID 单独下载验证，不通过 latest 取件。
 
           ## 三、一键卸载命令（自动识别 APK/IPK）
           以下命令先备份配置、停止服务并取消开机启动，再自动识别 apk/opkg 卸载 LuCI 与核心包；默认保留配置文件：
