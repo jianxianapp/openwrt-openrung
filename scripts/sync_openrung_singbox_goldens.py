@@ -41,7 +41,7 @@ for path in sorted(golden_dir.glob("*.golden.json")):
             insert_at = 2 if len(rules) >= 2 else len(rules)
             rules.insert(insert_at, fake_ip_rule)
 
-    canonical = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    canonical = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True)
     if original != canonical:
         path.write_text(canonical, encoding="utf-8")
         updated += 1
@@ -52,5 +52,5 @@ if tun_checked == 0:
     raise SystemExit("no TUN-mode golden fixtures found; refusing incomplete synchronization")
 print(
     f"Verified {checked} VLESS golden outbounds and {tun_checked} TUN fixtures; "
-    f"updated {updated} fixture files with routing_mark=255 and reserved fake-IP rejection"
+    f"updated {updated} fixture files with routing_mark=255 and reserved fake-IP rejection (no trailing LF)"
 )
