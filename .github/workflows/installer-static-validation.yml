@@ -92,8 +92,11 @@ jobs:
           grep -Fq 'arm_xscale' install.sh
           grep -Fq 'arm_mpcore_vfp' install.sh
           grep -Fq 'arm_arm1176jzf-s_vfp' COMPATIBILITY-MANIFEST.json
+          grep -Fq 'name: armv6-arm_arm1176jzf-s_vfp' .github/workflows/build-arm-apk.yml
+          grep -Fq 'name: armv5-arm_arm926ej-s' .github/workflows/build-arm-apk.yml
+          grep -Fq 'name: armv5-arm_xscale' .github/workflows/build-arm-apk.yml
+          grep -Fq 'name: arm32-arm_cortex-a15' .github/workflows/build-arm-apk.yml
           for apk_abi in arm_arm1176jzf-s_vfp arm_arm926ej-s arm_xscale arm_cortex-a15_neon-vfpv4; do
-            grep -Fq "name: arm32-$apk_abi" .github/workflows/build-arm-apk.yml
             grep -Fq "$apk_abi" install.sh
             grep -Fq "$apk_abi" COMPATIBILITY-MANIFEST.json
           done
