@@ -103,7 +103,7 @@ jobs:
           )\
           shopt -s nullglob\
           source_assets=(release-assets/*-source-*.tar.gz)\
-          if (("${#source_assets[@]}" > 0)); then\
+          if (( ${#source_assets[@]} > 0 )); then\
             assets+=("${source_assets[@]}")\
           else\
             echo "No source archive attached to this build artifact; publishing verified IPKs and checksum manifest only."\
