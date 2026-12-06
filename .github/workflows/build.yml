@@ -7,7 +7,7 @@ on:
       openrung_ref:
         description: "OpenRung git ref (tag/branch/commit)"
         required: false
-        default: "main"
+        default: "9240c6aa1224dc39f998dbcd45a8f7974b1973c1"
   pull_request:
     paths:
       - "package/**"
@@ -26,7 +26,7 @@ permissions:
 
 # Build artifacts are uploaded to Actions only; the protected formal Release is never overwritten.
 concurrency:
-  # This workflow only builds IPK artifacts; do not let it cancel independent APK/ARM builds.
+  # The sole supported build: OpenWrt 24.10.3 x86_64 IPK.
   group: openrung-ipk-build
   cancel-in-progress: false
 
@@ -81,10 +81,11 @@ jobs:
             internal/punch/socket_protection_test.go \
             connectcore/client/singbox_config.go \
             connectcore/client/singbox_config_test.go
-          # The Linux VLESS routing_mark change intentionally updates the shared Sing-box golden matrix.
-          (cd connectcore && UPDATE_SINGBOX_GOLDEN=1 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./client -run '^TestBuildSingBoxConfigGolden$')
+          # Apply only intentional config deltas to expected fixtures: routing_mark=0xff
+          # and TUN fake-IP reserved-range rejection. Tests still compare generated output.
+          python3 ../scripts/sync_openrung_singbox_goldens.py .
 
-      - name: Test Linux direct-WAN socket protection
+      - name: Test Sing-box configuration and Linux direct-WAN socket protection
         working-directory: upstream
         env:
           CGO_ENABLED: "0"
@@ -461,16 +462,36 @@ jobs:
           test -s upgrade-test/old-openrung-client.ipk
           test -s upgrade-test/old-luci-app-openrung.ipk
 
-      - name: Test IPK install and in-place upgrade in OpenWrt 24.10 rootfs
+      - name: Prepare exact OpenWrt 24.10.3 x86_64 rootfs
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOTFS_URL="https://downloads.openwrt.org/releases/24.10.3/targets/x86/64/openwrt-24.10.3-x86-64-rootfs.tar.gz"
+          ROOTFS_SHA256="7567e55ec5b6b834b2a0f27215bd6679c86fd3505c8a48398216626b586e3164"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "$ROOTFS_URL" -o openwrt-24.10.3-rootfs.tar.gz
+          echo "$ROOTFS_SHA256  openwrt-24.10.3-rootfs.tar.gz" | sha256sum -c -
+          docker import openwrt-24.10.3-rootfs.tar.gz openrung-openwrt:24.10.3
+          docker run --rm --entrypoint /bin/sh openrung-openwrt:24.10.3 -c '
+            set -e
+            grep -q "DISTRIB_RELEASE=.24.10.3." /etc/openwrt_release
+            grep -q "DISTRIB_TARGET=.x86/64." /etc/openwrt_release
+            command -v opkg
+            echo "PASS: exact OpenWrt 24.10.3 x86/64 rootfs"
+          '
+
+      - name: Test IPK install and in-place upgrade on OpenWrt 24.10.3 x86_64
         shell: bash
         run: |
           set -euo pipefail
           docker run --rm \
+            --network bridge \
             -e PACKAGE_VERSION="${PACKAGE_VERSION}" \
             -v "${GITHUB_WORKSPACE}:/packages:ro" \
-            openwrt/rootfs:x86_64-openwrt-24.10 \
-            sh -c '
+            --entrypoint /bin/sh \
+            openrung-openwrt:24.10.3 \
+            -c '
               set -e
+              grep -q "DISTRIB_RELEASE=.24.10.3." /etc/openwrt_release
               mkdir -p /var/lock
               opkg update
               opkg install /packages/upgrade-test/old-openrung-client.ipk /packages/upgrade-test/old-luci-app-openrung.ipk
@@ -489,9 +510,8 @@ jobs:
               opkg list-installed | grep -q "^luci-app-openrung - "
               test -x /etc/init.d/openrung
               test -x /usr/libexec/openrung-client.bin
-              echo "PASS: old release installed, new ${PACKAGE_VERSION} upgraded in place"
+              echo "PASS: old release installed, new ${PACKAGE_VERSION} upgraded in place on 24.10.3"
             '
-
       - name: Upload packages as workflow artifact
         uses: actions/upload-artifact@v4
         with:
