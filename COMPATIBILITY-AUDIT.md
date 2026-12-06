@@ -7,7 +7,7 @@
 | 固件 | OpenWrt 24.10.3 r28872-daca7c049b |
 | LuCI | openwrt-24.10 / 25.250.61039~923f8d9 |
 | CPU | x86_64 / amd64 |
-| SDK | x86/64，GCC 13.3.0，musl |
+| OpenWrt 目标 | x86/64 |
 | 包管理器 | opkg |
 | 包格式 | IPK |
 | 客户端包架构 | x86_64 |
@@ -21,8 +21,6 @@ ARM、ARM64、ARMv7、APK、OpenWrt 其他版本，以及 ImmortalWrt、iStoreOS
 
 ## 固定构建输入
 
-- OpenWrt SDK：`openwrt-sdk-24.10.3-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst`
-- SDK SHA256：`5e189d938c2320c4c86a9565133970436a7ddf684ef8d01ee1c18c561c4ed643`
 - 官方 x86/64 rootfs：`openwrt-24.10.3-x86-64-rootfs.tar.gz`
 - rootfs SHA256：`7567e55ec5b6b834b2a0f27215bd6679c86fd3505c8a48398216626b586e3164`
 - 唯一构建工作流：`.github/workflows/build.yml`
