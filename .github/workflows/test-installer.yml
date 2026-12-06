@@ -1,16 +1,10 @@
-name: Test universal adaptive installer
+name: Test OpenWrt 24.10.3 x86_64 installer contract
 
 on:
   push:
-    paths:
-      - "install.sh"
-      - "COMPATIBILITY-MANIFEST.json"
-      - ".github/workflows/test-installer.yml"
+    paths: ["install.sh", "COMPATIBILITY-MANIFEST.json", ".github/workflows/test-installer.yml"]
   pull_request:
-    paths:
-      - "install.sh"
-      - "COMPATIBILITY-MANIFEST.json"
-      - ".github/workflows/test-installer.yml"
+    paths: ["install.sh", "COMPATIBILITY-MANIFEST.json", ".github/workflows/test-installer.yml"]
   workflow_dispatch:
 
 permissions:
@@ -21,40 +15,18 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Validate POSIX shell syntax
-        run: sh -n install.sh
-      - name: Validate compatibility manifest
+      - name: Validate installer syntax and manifest
         run: |
+          set -euo pipefail
+          sh -n install.sh
           python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
-          python3 - <<'PY'
-          import json
-          with open("COMPATIBILITY-MANIFEST.json", encoding="utf-8") as f:
-              data = json.load(f)
-          rules = data["version_branch_rules"]["OpenWrt x86_64"]
-          expected = {
-              "23.05": ("opkg", "23.05.6", "ipk"),
-              "24.10": ("opkg", "24.10.8", "ipk"),
-              "25.12": ("apk", "25.12.6", "apk"),
-          }
-          actual = {}
-          for rule in rules:
-              pattern = rule["release_pattern"]
-              branch = pattern.split(".", 2)[0] + "." + pattern.split(".", 2)[1]
-              actual[branch] = (
-                  rule["package_manager"],
-                  rule["build_baseline"].split()[0],
-                  rule["package_format"],
-              )
-          assert actual == expected, (actual, expected)
-          assert "23.05-SNAPSHOT" in rules[0]["release_pattern"], rules[0]
-          PY
-      - name: Guard fixed listener and branch mappings
+      - name: Assert exact supported environment and release selection
         run: |
-          grep -Fq 'PORT="44025"' install.sh
-          grep -Fq 'opkg:24.10.*) FW="openwrt-24.10.8"' install.sh
-          grep -Fq 'opkg:23.05.*|opkg:23.05-SNAPSHOT*) FW="openwrt-23.05.6"' install.sh
-          grep -Fq 'apk:25.12.*) FW="openwrt-25.12.6"' install.sh
-          if grep -Eq 'uci set openrung\.main\.proxy_port=' install.sh; then
-            echo "Installer must not expose or rewrite the fixed listener port" >&2
-            exit 1
-          fi
+          set -euo pipefail
+          grep -Fq '[ "$ID" = "OpenWrt" ]' install.sh
+          grep -Fq '[ "$RELEASE" = "24.10.3" ]' install.sh
+          grep -Fq 'x86_64|amd64' install.sh
+          grep -Fq 'releases/latest' install.sh
+          grep -Fq 'openrung-openwrt-24.10.3-x86_64-' install.sh
+          grep -Fq 'openrung-client_x86_64.ipk' install.sh
+          grep -Fq 'luci-app-openrung_all.ipk' install.sh
