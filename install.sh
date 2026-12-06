@@ -136,7 +136,7 @@ case "$CPU_ARCH" in
       ARCH="arm_xscale"; SUFFIX="arm-xscale"
     elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_mpcore_vfp([[:space:]]|$)'; then
       ARCH="arm_mpcore_vfp"; SUFFIX="arm-mpcore-vfp"
-    elif    if printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a15_neon-vfpv4([[:space:]]|$)'; then
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a15_neon-vfpv4([[:space:]]|$)'; then
       ARCH="arm_cortex-a15_neon-vfpv4"; SUFFIX="arm-cortex-a15"
     elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a9_vfpv3-d16([[:space:]]|$)'; then
       ARCH="arm_cortex-a9_vfpv3-d16"; SUFFIX="arm-cortex-a9-vfpv3-d16"
