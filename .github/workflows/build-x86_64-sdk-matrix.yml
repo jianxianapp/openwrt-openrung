@@ -1,4 +1,5 @@
 name: Build OpenWrt x86_64 SDK Matrix
+# CI validation refresh: run this matrix against the same main commit for unified-release gating.
 # Rebuild the verified five-target x86_64 matrix after release payload validation was corrected.
 
 on:

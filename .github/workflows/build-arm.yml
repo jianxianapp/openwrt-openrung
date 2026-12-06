@@ -1,4 +1,5 @@
 name: Build OpenRung ARM packages
+# CI validation refresh: run this matrix against the same main commit for unified-release gating.
 
 on:
   workflow_dispatch:

@@ -1,4 +1,5 @@
 name: Build OpenRung ARM APK packages (OpenWrt 25.12)
+# CI validation refresh: run this matrix against the same main commit for unified-release gating.
 
 on:
   workflow_dispatch:
