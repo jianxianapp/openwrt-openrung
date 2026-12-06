@@ -43,7 +43,7 @@ MOCK
 chmod 0755 "$TMP/bin/nft"
 
 run_guard() {
-    PATH="$TMP/bin:$PATH" "$GUARD" "$1"
+    PATH="$TMP/bin:$PATH" sh "$GUARD" "$1"
 }
 
 # Repeated reconciliation must create exactly one rule per PassWall chain.
