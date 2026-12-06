@@ -620,4 +620,31 @@ func TestProtectPacketConnFailsClosed(t *testing.T) {
 }
 ''')
 
+
+# The engine publishes CONNECTED before its asynchronous DNS hook completes.
+# Synchronize integration assertions on the actual hook calls.
+replace_once("connectcore/tun_test.go", '''	waitForStatus(t, s, StatusConnected)
+	servers, restores := dns.calls()
+	if len(servers) != 1 || servers[0] != client.DefaultTunnelDNSAddress {''', '''	waitForStatus(t, s, StatusConnected)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		servers, _ := dns.calls()
+		if len(servers) == 1 { break }
+		if time.Now().After(deadline) { t.Fatalf("timed out waiting for tunnel DNS activation; calls=%v", servers) }
+		time.Sleep(10 * time.Millisecond)
+	}
+	servers, restores := dns.calls()
+	if len(servers) != 1 || servers[0] != client.DefaultTunnelDNSAddress {''')
+replace_once("connectcore/tun_test.go", '''	waitForStatus(t, s, StatusConnected)
+	servers, restores := dns.calls()
+	if len(restores) != 3 || restores[2] != leftover {''', '''	waitForStatus(t, s, StatusConnected)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		servers, restores := dns.calls()
+		if len(restores) >= 3 && len(servers) >= 1 { break }
+		if time.Now().After(deadline) { t.Fatalf("timed out waiting for DNS restore and tunnel activation; sets=%v restores=%v", servers, restores) }
+		time.Sleep(10 * time.Millisecond)
+	}
+	servers, restores := dns.calls()
+	if len(restores) != 3 || restores[2] != leftover {''')
 print("OpenRung Linux direct-WAN socket protection patch applied.")
