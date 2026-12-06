@@ -80,14 +80,19 @@ jobs:
           grep -Fq 'luci-app-openrung-immortalwrt-25.12.2.apk' install.sh
 
 
-      - name: Verify ARMv5/v6 removal and safe release gating
+      - name: Verify ARMv5/v6/v7 and safe release gating
         shell: bash
         run: |
           set -euo pipefail
-          if grep -Eq 'arm-arm1176|arm-mpcore|arm-arm926|arm-xscale' .github/workflows/build-arm.yml; then
-            echo "Unsupported ARMv5/v6 target remains in the ARM IPK matrix" >&2
-            exit 1
-          fi
+          for target in arm-arm1176jzf-s-vfp arm-arm926ej-s arm-xscale arm-mpcore-vfp arm-cortex-a15; do
+            grep -Fq "name: $target" .github/workflows/build-arm.yml
+          done
+          grep -Fq 'arm_arm1176jzf-s_vfp' install.sh
+          grep -Fq 'arm_arm926ej-s' install.sh
+          grep -Fq 'arm_xscale' install.sh
+          grep -Fq 'arm_mpcore_vfp' install.sh
+          grep -Fq 'arm_arm1176jzf-s_vfp' COMPATIBILITY-MANIFEST.json
+          grep -Fq 'arm_arm926ej-s' COMPATIBILITY-MANIFEST.json
           for workflow in .github/workflows/build-arm.yml .github/workflows/build-arm-apk.yml; do
             grep -Fq 'release.get("draft") is not True' "$workflow"
           done
