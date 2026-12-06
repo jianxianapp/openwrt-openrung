@@ -95,7 +95,7 @@ jobs:
           INPUT_REF: ${{ inputs.openrung_ref }}
         run: |
           set -eux
-          REF="${INPUT_REF:-main}"
+          REF="${INPUT_REF:-9240c6aa1224dc39f998dbcd45a8f7974b1973c1}"
           git clone --filter=blob:none https://github.com/openrung/openrung.git upstream
           git -C upstream fetch --depth 1 origin "$REF"
           git -C upstream checkout --detach FETCH_HEAD
