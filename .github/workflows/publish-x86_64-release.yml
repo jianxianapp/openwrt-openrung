@@ -69,7 +69,14 @@ jobs:
               done < <(printf '%s\n' "${members[@]}")
             else
               while IFS= read -r member; do
-                magic="$(unzip -p "$path" "$member" | head -c 4 | od -An -tx1 | tr -d ' \n')"
+                tmp="/tmp/${member##*/}"
+                unzip -p "$path" "$member" > "$tmp"
+                magic="$(head -c 4 "$tmp" | od -An -tx1 | tr -d ' \\n')"
+                test "$magic" = "41444264" || {
+                  echo "Invalid APK container in $archive: $member ($magic)" >&2
+                  exit 1
+                }
+                rm -f "$tmp"
                 test "$magic" = "41444264" || {
                   echo "Invalid APK container in $archive: $member ($magic)" >&2
                   exit 1
