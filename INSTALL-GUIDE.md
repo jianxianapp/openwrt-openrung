@@ -7,7 +7,7 @@
 以 root 登录设备，直接执行：
 
 ```sh
-wget -O- https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh | sh
+wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
 ```
 
 安装器自动检查固件 ID、版本、CPU 架构和 opkg ABI，从 GitHub 最新正式 Release 下载两个 IPK 与 SHA256 清单，校验通过后安装并启动服务。
