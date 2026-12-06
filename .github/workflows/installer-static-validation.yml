@@ -6,190 +6,86 @@ on:
       - "install.sh"
       - "COMPATIBILITY-MANIFEST.json"
       - "README.md"
-      - "七固件安装使用说明.md"
-      - "COMPATIBILITY-AUDIT.md"
-      - ".github/workflows/build-arm.yml"
-      - ".github/workflows/build-arm-apk.yml"
+      - "OpenWrt-24.10.3-x86_64-安装使用说明.md"
+      - "package/openrung-client/**"
+      - "scripts/**"
+      - ".github/workflows/build.yml"
+      - ".github/workflows/publish-x86_64-release.yml"
       - ".github/workflows/installer-static-validation.yml"
-      - ".github/workflows/publish-unified-release.yml"
   push:
-    branches:
-      - main
-      - fix/universal-multiarch-installer
+    branches: [main]
     paths:
       - "install.sh"
       - "COMPATIBILITY-MANIFEST.json"
       - "README.md"
-      - "七固件安装使用说明.md"
-      - "COMPATIBILITY-AUDIT.md"
-      - ".github/workflows/build-arm.yml"
-      - ".github/workflows/build-arm-apk.yml"
+      - "OpenWrt-24.10.3-x86_64-安装使用说明.md"
+      - "package/openrung-client/**"
+      - "scripts/**"
+      - ".github/workflows/build.yml"
+      - ".github/workflows/publish-x86_64-release.yml"
       - ".github/workflows/installer-static-validation.yml"
-      - ".github/workflows/publish-unified-release.yml"
 
 permissions:
   contents: read
 
 jobs:
-  syntax-and-contract:
-    name: Shell syntax and architecture contract
+  contract:
+    name: Validate single-target installer and workflow contract
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-
-      - name: Validate POSIX shell syntax
-        run: sh -n install.sh
-
-      - name: Validate manifest JSON
-        run: python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
-
-      - name: Verify pinned eight-firmware v1.1.0 release resolution
-        shell: bash
+      - name: Validate POSIX shell and manifest
         run: |
           set -euo pipefail
-          grep -Fq 'DEFAULT_TAG="openrung-x86_64-universal-v1.1.0"' install.sh
-          grep -Fq 'releases/tags/${DEFAULT_TAG}' install.sh
-          grep -Fq '[ "$RELEASE_TAG" = "$DEFAULT_TAG" ]' install.sh
-          grep -Fq '八固件统一正式版' README.md
-          grep -Fq 'v1.1.0' README.md
-          grep -Fq 'PRERELEASE' install.sh
-          grep -Fq 'DRAFT' install.sh
-
-      - name: Verify x86_64, ARM64 and ARMv7 selectors exist
-        shell: bash
+          sh -n install.sh
+          python3 -m json.tool COMPATIBILITY-MANIFEST.json >/dev/null
+      - name: Verify only OpenWrt 24.10.3 x86_64 IPK is accepted
         run: |
           set -euo pipefail
-          grep -Eq 'x86_64|amd64' install.sh
-          grep -Eq 'aarch64|arm64' install.sh
-          grep -Eq 'armv7l|armv7' install.sh
-          grep -Fq 'apk --print-arch' install.sh
-          grep -Fq 'opkg print-architecture' install.sh
+          grep -Fq 'RELEASE="$(read_value DISTRIB_RELEASE)"' install.sh
+          grep -Fq '[ "$RELEASE" = "24.10.3" ]' install.sh
+          grep -Fq 'x86_64|amd64' install.sh
+          grep -Fq 'command -v opkg' install.sh
+          grep -Fq 'command -v apk' install.sh
+          grep -Fq 'releases/latest' install.sh
           grep -Fq 'sha256sum -c selected.sha256' install.sh
-          grep -Fq '独立 IPK/APK 安装包 SHA256' install.sh
-          grep -Fq 'fetch "$CLIENT"' install.sh
-          grep -Fq 'fetch "$LUCI"' install.sh
-          grep -Fq 'openrung-client-openwrt-23.05.6.ipk' install.sh
-          grep -Fq 'luci-app-openrung-openwrt-23.05.6.ipk' install.sh
-          grep -Fq 'openrung-client-openwrt-24.10.8.ipk' install.sh
-          grep -Fq 'luci-app-openrung-openwrt-24.10.8.ipk' install.sh
-          grep -Fq 'openrung-client-openwrt-25.12.6.apk' install.sh
-          grep -Fq 'luci-app-openrung-openwrt-25.12.6.apk' install.sh
-          grep -Fq 'openrung-client-openwrt-25.12-SNAPSHOT.apk' install.sh
-          grep -Fq 'luci-app-openrung-openwrt-25.12-SNAPSHOT.apk' install.sh
-          grep -Fq 'openrung-client-immortalwrt-25.12.2.apk' install.sh
-          grep -Fq 'luci-app-openrung-immortalwrt-25.12.2.apk' install.sh
-
-
-      - name: Verify fixed proxy, DNS propagation and network configuration isolation
-        shell: bash
+          grep -Fq 'openrung-client_x86_64.ipk' install.sh
+          grep -Fq 'luci-app-openrung_all.ipk' install.sh
+          ! grep -Eq 'aarch64|armv[0-9]|immortalwrt|istoreos|25\.12|23\.05|24\.10\.8' install.sh
+      - name: Verify compatibility manifest contains exactly one target
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data=json.loads(Path('COMPATIBILITY-MANIFEST.json').read_text())
+          assert data['supported_target']['firmware']=='OpenWrt'
+          assert data['supported_target']['version']=='24.10.3'
+          assert data['supported_target']['package_format']=='ipk'
+          assert data['supported_target']['package_manager']=='opkg'
+          assert data['supported_target']['client_package_arch']=='x86_64'
+          assert data['supported_target']['deployment_roles']==['主路由','旁路由','PVE LXC','x86_64 实体机']
+          assert len(data['excluded_targets']) >= 5
+          print('PASS: one supported target; four deployment roles share the same package')
+          PY
+      - name: Verify fixed proxy and network isolation contract
         run: |
           set -euo pipefail
           grep -Fq 'OPENRUNG_PROXY_PORT=44025' package/openrung-client/openrung.init
           grep -Fq 'OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary"' package/openrung-client/openrung.init
           grep -Fq '127.0.0.1:44025' package/openrung-client/openrung.init
-          if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then
-            echo "OpenRung must not modify gateway, DHCP or firewall UCI sections" >&2
-            exit 1
-          fi
-          if grep -En '(^|[;&|[:space:]])(iptables|ip6tables|nft)[[:space:]]+(add|insert|delete|flush|replace)' install.sh package/openrung-client/openrung.init; then
-            echo "OpenRung installer/service must not mutate firewall rules" >&2
-            exit 1
-          fi
-
-      - name: Verify ARMv5/v6/v7 and safe release gating
-        shell: bash
+          if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then exit 1; fi
+          if grep -En '(^|[;&|[:space:]])(iptables|ip6tables|nft)[[:space:]]+(add|insert|delete|flush|replace)' install.sh package/openrung-client/openrung.init; then exit 1; fi
+      - name: Verify release publisher is target-specific and immutable
         run: |
           set -euo pipefail
-          for target in arm-arm1176jzf-s-vfp arm-arm926ej-s arm-xscale arm-mpcore-vfp arm-cortex-a15; do
-            grep -Fq "name: $target" .github/workflows/build-arm.yml
-          done
-          grep -Fq 'arm_arm1176jzf-s_vfp' install.sh
-          grep -Fq 'arm_arm926ej-s' install.sh
-          grep -Fq 'arm_xscale' install.sh
-          grep -Fq 'arm_mpcore_vfp' install.sh
-          grep -Fq 'arm_arm1176jzf-s_vfp' COMPATIBILITY-MANIFEST.json
-          grep -Fq 'name: armv6-arm_arm1176jzf-s_vfp' .github/workflows/build-arm-apk.yml
-          grep -Fq 'name: armv5-arm_arm926ej-s' .github/workflows/build-arm-apk.yml
-          grep -Fq 'name: armv5-arm_xscale' .github/workflows/build-arm-apk.yml
-          grep -Fq 'name: arm32-arm_cortex-a15' .github/workflows/build-arm-apk.yml
-          for apk_abi in arm_arm1176jzf-s_vfp arm_arm926ej-s arm_xscale arm_cortex-a15_neon-vfpv4; do
-            grep -Fq "$apk_abi" install.sh
-            grep -Fq "$apk_abi" COMPATIBILITY-MANIFEST.json
-          done
-          grep -Fq 'arm_arm926ej-s' COMPATIBILITY-MANIFEST.json
-          for workflow in .github/workflows/build-arm.yml .github/workflows/build-arm-apk.yml; do
-            grep -Fq 'release.get("draft") is not True' "$workflow"
-          done
-          test ! -e .github/workflows/update-unified-release.yml
-          grep -Fq '/releases/tag/openrung-x86_64-universal-v1.1.0' README.md
-          grep -Fq '/releases/tag/openrung-x86_64-universal-v1.1.0' 七固件安装使用说明.md
-          grep -Fq 'raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh' README.md
-
-          # x86_64 workflow is a validation gate only; it must never publish a partial release.
-          grep -Fq 'name: Validate OpenWrt x86_64 SDK Matrix Artifacts' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'workflow_run:' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'openrung-openwrt-23.05.6-x86_64-bundle.zip' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'openrung-openwrt-24.10.8-x86_64-bundle.zip' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'openrung-openwrt-25.12.6-x86_64-bundle.zip' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'openrung-openwrt-25.12-SNAPSHOT-x86_64-bundle.zip' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'openrung-immortalwrt-25.12.2-x86_64-bundle.zip' .github/workflows/publish-x86_64-release.yml
-          if grep -Fq 'gh release create' .github/workflows/publish-x86_64-release.yml; then
-            echo "x86_64 validation gate must not publish a partial release" >&2
-            exit 1
-          fi
-
-          # Unified release is explicitly manual and checks all architecture workflows first.
-          grep -Fq 'workflow_dispatch:' .github/workflows/publish-unified-release.yml
-          grep -Fq 'gh release create "$RELEASE_TAG"' .github/workflows/publish-unified-release.yml
-          grep -Fq 'Build OpenWrt x86_64 SDK Matrix' .github/workflows/publish-unified-release.yml
-          grep -Fq 'Build OpenRung ARM packages' .github/workflows/publish-unified-release.yml
-          grep -Fq 'Build OpenRung ARM APK packages (OpenWrt 25.12)' .github/workflows/publish-unified-release.yml
-          grep -Fq 'sha256sum *-arm*.ipk *-aarch64-*.ipk > ARM-SHA256SUMS' .github/workflows/publish-unified-release.yml
-          if grep -Eq 'gh release edit.*v1\\.1\\.0|TAG="openrung-x86_64-universal-v1\\.1\\.0"' .github/workflows/publish-unified-release.yml; then
-            echo "Release workflow still targets the existing v1.1.0 release" >&2
-            exit 1
-          fi
-
-      - name: Verify installer mappings against the compatibility manifest
-        run: |
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-
-          script = Path("install.sh").read_text()
-          manifest = json.loads(Path("COMPATIBILITY-MANIFEST.json").read_text())
-          for group in manifest["targets"]:
-              for entry in group.get("entries", []):
-                  if entry.get("client_asset"):
-                      assert entry["client_asset"] in script, f"installer missing client asset {entry['client_asset']}"
-                  if entry.get("luci_asset"):
-                      assert entry["luci_asset"] in script, f"installer missing LuCI asset {entry['luci_asset']}"
-                  suffix = entry.get("asset_suffix")
-                  if suffix:
-                      assert f'SUFFIX="{suffix}"' in script, f"installer missing ABI suffix {suffix}"
-          for required in (
-              'CHECKSUMS="SHA256SUMS"',
-              'CHECKSUMS="ARM-SHA256SUMS"',
-              'CHECKSUMS="ARM-APK-SHA256SUMS"',
-              'apk --print-arch',
-              'opkg print-architecture',
-              'sha256sum -c selected.sha256',
-          ):
-              assert required in script, f"installer missing selector/checksum contract: {required}"
-          print("PASS: installer package selectors and checksum manifests match the compatibility manifest")
-          PY
-
-      - name: Verify compatibility manifest architecture groups
-        run: |
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-
-          data = json.loads(Path("COMPATIBILITY-MANIFEST.json").read_text())
-          families = {item["family"] for item in data["targets"]}
-          required = {"x86_64", "ARM64-IPK", "ARM32-IPK", "ARM64-APK", "ARM32-APK"}
-          missing = required - families
-          if missing:
-              raise SystemExit(f"Missing architecture groups: {sorted(missing)}")
-          print("PASS:", ", ".join(sorted(required)))
-          PY
+          grep -Fq 'Build OpenRung OpenWrt IPK' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'openrung-openwrt-24.10.3-x86_64-' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'gh release create' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'IPK-SHA256SUMS' .github/workflows/publish-x86_64-release.yml
+          test ! -e .github/workflows/build-arm.yml
+          test ! -e .github/workflows/build-arm-apk.yml
+          test ! -e .github/workflows/build-apk.yml
+          test ! -e .github/workflows/build-x86_64-sdk-matrix.yml
+          test ! -e .github/workflows/x86_64-compatibility-matrix.yml
+          test ! -e .github/workflows/publish-unified-release.yml
+          echo 'PASS: no unsupported architecture or firmware build entry points remain.'
