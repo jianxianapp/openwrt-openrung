@@ -80,7 +80,7 @@ jobs:
           grep -Fq 'luci-app-openrung-immortalwrt-25.12.2.apk' install.sh
 
 
-      - name: Verify ARMv5/v6 removal, draft-only publishing and Chinese download links
+      - name: Verify ARMv5/v6 removal and safe release gating
         shell: bash
         run: |
           set -euo pipefail
@@ -95,15 +95,28 @@ jobs:
           grep -Fq '/releases/tag/openrung-x86_64-universal-v1.1.0' README.md
           grep -Fq '/releases/tag/openrung-x86_64-universal-v1.1.0' 七固件安装使用说明.md
           grep -Fq 'raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh' README.md
+
+          # x86_64 workflow is a validation gate only; it must never publish a partial release.
+          grep -Fq 'name: Validate OpenWrt x86_64 SDK Matrix Artifacts' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'workflow_run:' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'openrung-openwrt-23.05.6-x86_64-bundle.zip' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'openrung-openwrt-24.10.8-x86_64-bundle.zip' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'openrung-openwrt-25.12.6-x86_64-bundle.zip' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'openrung-openwrt-25.12-SNAPSHOT-x86_64-bundle.zip' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'openrung-immortalwrt-25.12.2-x86_64-bundle.zip' .github/workflows/publish-x86_64-release.yml
+          if grep -Fq 'gh release create' .github/workflows/publish-x86_64-release.yml; then
+            echo "x86_64 validation gate must not publish a partial release" >&2
+            exit 1
+          fi
+
+          # Unified release is explicitly manual and checks all architecture workflows first.
           grep -Fq 'workflow_dispatch:' .github/workflows/publish-unified-release.yml
           grep -Fq 'gh release create "$RELEASE_TAG"' .github/workflows/publish-unified-release.yml
-          # The x86_64 release workflow publishes ten standalone IPK/APK files.
-          grep -Fq 'openrung-x86_64-universal-v1.2.7' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'COUNT" -eq 10' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'sha256sum *.ipk *.apk > SHA256SUMS' .github/workflows/publish-x86_64-release.yml
-          grep -Fq 'cp install.sh final-release/install.sh' .github/workflows/publish-x86_64-release.yml
+          grep -Fq 'Build OpenWrt x86_64 SDK Matrix' .github/workflows/publish-unified-release.yml
+          grep -Fq 'Build OpenRung ARM packages' .github/workflows/publish-unified-release.yml
+          grep -Fq 'Build OpenRung ARM APK packages (OpenWrt 25.12)' .github/workflows/publish-unified-release.yml
           grep -Fq 'sha256sum *-arm*.ipk *-aarch64-*.ipk > ARM-SHA256SUMS' .github/workflows/publish-unified-release.yml
-          if grep -Eq 'gh release edit.*v1\.1\.0|TAG="openrung-x86_64-universal-v1\.1\.0"' .github/workflows/publish-unified-release.yml; then
+          if grep -Eq 'gh release edit.*v1\\.1\\.0|TAG="openrung-x86_64-universal-v1\\.1\\.0"' .github/workflows/publish-unified-release.yml; then
             echo "Release workflow still targets the existing v1.1.0 release" >&2
             exit 1
           fi
