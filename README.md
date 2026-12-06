@@ -36,11 +36,24 @@ sh /tmp/openrung-install.sh
 
 ## 固定网络边界
 
-- SOCKS5 固定监听 `127.0.0.1:44025`，LuCI 不提供端口修改。
+- SOCKS5 固定监听 `127.0.0.1:44025`，LuCI 不提供端口修改。VLESS TCP 与 UDP Socket 使用 `SO_MARK=0x4f52`（十进制 20306），与本机策略路由标记保持一致。
 - DNS 服务器配置由服务环境变量传递给客户端。
-- Linux VLESS TCP 与 UDP 打洞 Socket 必须实际设置 `SO_MARK=0xff`。
+- Linux VLESS TCP 与 UDP 打洞 Socket 必须实际设置 `SO_MARK=0x4f52`。
 - `SO_MARK` 设置失败时拒绝未保护连接（Fail Closed）。
-- 安装、升级、卸载不修改网关、DHCP、防火墙、NAT 或策略路由，不停止 PassWall。
+- 安装后仅在检测到 PassWall 时，由独立守护进程向 `inet passwall` 的 `PSW_OUTPUT_MANGLE` 和 `PSW_OUTPUT_NAT` 链添加 `meta mark 0x4f52 return`，防止 OpenRung 的 VLESS 连接被 PassWall 二次代理；守护进程会在 PassWall 重建链后自动补回。它不修改网关、DHCP、NAT 或策略路由，也不停止 PassWall。卸载/停止 OpenRung 时只清理由 OpenRung 自己添加且带专属 comment 的规则。
+
+## PassWall 兼容与自动恢复
+
+检测到 PassWall 的 `inet passwall` 表和 OUTPUT 链时，OpenRung 会自动插入 `meta mark 0x4f52 return`。守护进程每秒检查一次，因此 PassWall 重启/防火墙重载清空并重建链后，通常在 1 秒内补回。未安装 PassWall 时不创建规则、不影响 OpenRung。该机制不改写 PassWall 文件，也不修改现有 `ip rule`/路由表；设备必须已有与 `fwmark 0x4f52` 对应的直连策略路由。
+
+检查守护进程与规则：
+
+```sh
+ubus call service list '{"name":"openrung"}'
+logread -e openrung-passwall-guard | tail -30
+nft list chain inet passwall PSW_OUTPUT_MANGLE
+nft list chain inet passwall PSW_OUTPUT_NAT
+```
 
 ## 安装后检查
 
@@ -56,6 +69,8 @@ logread -e openrung | tail -80
 ## 升级
 
 重新执行上面的安装命令。安装器下载最新正式 Release，校验后通过 opkg 原位升级，保留 `/etc/config/openrung`。
+
+停止 OpenRung 时，守护进程会删除自己添加的带 `comment \"openrung-passwall-guard\"` 规则；手工添加的同值规则不会被误删。
 
 ## 卸载
 
