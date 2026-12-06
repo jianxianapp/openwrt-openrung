@@ -31,7 +31,18 @@ download() {
 }
 
 read_value() {
-  awk -v key="$1" 'index($0,key "=")==1 {v=substr($0,length(key)+2); sub(/^['"'"'\"]/,"",v); sub(/['"'"'\"]$/,"",v); print v; exit}' /etc/openwrt_release 2>/dev/null
+  awk -v key="$1" '
+    index($0, key "=") == 1 {
+      v = substr($0, length(key) + 2)
+      first = substr(v, 1, 1)
+      if (first == "\"" || first == sprintf("%c", 39)) v = substr(v, 2)
+      n = length(v)
+      last = substr(v, n, 1)
+      if (last == "\"" || last == sprintf("%c", 39)) v = substr(v, 1, n - 1)
+      print v
+      exit
+    }
+  ' /etc/openwrt_release 2>/dev/null
 }
 
 [ "$(id -u)" = "0" ] || die "请使用 root 用户执行。"
