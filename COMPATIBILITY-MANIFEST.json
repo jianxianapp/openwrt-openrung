@@ -267,6 +267,10 @@
     {
       "family": "ARM32-APK",
       "cpu_arch": [
+        "armv5tel",
+        "armv5te",
+        "armv6l",
+        "armv6",
         "armv7l",
         "armv7"
       ],
@@ -279,6 +283,21 @@
           "package_arch": "arm_cortex-a15_neon-vfpv4",
           "client_asset": "openrung-client-arm32-arm_cortex-a15_neon-vfpv4.apk",
           "luci_asset": "luci-app-openrung-arm32-arm_cortex-a15_neon-vfpv4.apk"
+        },
+        {
+          "package_arch": "arm_arm1176jzf-s_vfp",
+          "client_asset": "openrung-client-arm32-arm_arm1176jzf-s_vfp.apk",
+          "luci_asset": "luci-app-openrung-arm32-arm_arm1176jzf-s_vfp.apk"
+        },
+        {
+          "package_arch": "arm_arm926ej-s",
+          "client_asset": "openrung-client-arm32-arm_arm926ej-s.apk",
+          "luci_asset": "luci-app-openrung-arm32-arm_arm926ej-s.apk"
+        },
+        {
+          "package_arch": "arm_xscale",
+          "client_asset": "openrung-client-arm32-arm_xscale.apk",
+          "luci_asset": "luci-app-openrung-arm32-arm_xscale.apk"
         }
       ],
       "checksum_asset": "ARM-APK-SHA256SUMS",
