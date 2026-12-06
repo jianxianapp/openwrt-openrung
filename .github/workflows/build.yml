@@ -459,6 +459,13 @@ jobs:
           print("PASS: openrung-client: third-party notices verified")
           PY
 
+      - name: Test PassWall guard idempotency and uninstall cleanup
+        run: |
+          set -euo pipefail
+          sh -n package/openrung-client/openrung-passwall-guard
+          sh -n package/openrung-client/openrung.prerm
+          sh scripts/test_passwall_guard.sh package/openrung-client/openrung-passwall-guard
+
       - name: Download previous OpenWrt 24.10.3 x86_64 IPK build for upgrade test
         env:
           GH_TOKEN: ${{ github.token }}
