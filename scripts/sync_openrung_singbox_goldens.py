@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Synchronize sing-box golden fixtures after all OpenRung patches."""
+"""Synchronize sing-box golden fixtures after all OpenRung patches.
+
+Go's encoding/json sorts map keys before marshaling. Keep Python-generated
+fixtures in the same canonical key order so byte-for-byte golden comparisons
+remain stable.
+"""
 from pathlib import Path
 import json
 import sys
@@ -21,7 +26,11 @@ for path in sorted(golden_dir.glob("*.golden.json")):
                 outbound["routing_mark"] = 255
                 changed = True
     if changed:
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        # Match encoding/json's deterministic lexicographic map-key ordering.
+        path.write_text(
+            json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
         updated += 1
 
 if checked == 0:
