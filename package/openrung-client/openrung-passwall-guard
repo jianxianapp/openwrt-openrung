@@ -1,0 +1,71 @@
+#!/bin/sh
+# Keep OpenRung's direct-WAN mark out of PassWall's router OUTPUT proxy.
+# Only touches the two PassWall OUTPUT chains and never changes routing policy.
+set -u
+
+NFT="$(command -v nft 2>/dev/null || true)"
+MARK="0x4f52"
+COMMENT="openrung-passwall-guard"
+TABLE="inet passwall"
+CHAINS="PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT"
+
+log() { logger -t openrung-passwall-guard "$*" 2>/dev/null || true; }
+
+chain_exists() {
+    "$NFT" list chain inet passwall "$1" >/dev/null 2>&1
+}
+
+has_mark_rule() {
+    "$NFT" -a list chain inet passwall "$1" 2>/dev/null |
+        grep -Eq "meta mark (0x4f52|20306)( counter)? return"
+}
+
+ensure_rules() {
+    [ -n "$NFT" ] || return 0
+    "$NFT" list table $TABLE >/dev/null 2>&1 || return 0
+
+    for chain in $CHAINS; do
+        chain_exists "$chain" || continue
+        if ! has_mark_rule "$chain"; then
+            if "$NFT" insert rule inet passwall "$chain" \
+                meta mark "$MARK" return comment "$COMMENT" >/dev/null 2>&1; then
+                log "installed $MARK bypass in $chain"
+            fi
+        fi
+    done
+}
+
+cleanup_rules() {
+    [ -n "$NFT" ] || return 0
+    for chain in $CHAINS; do
+        chain_exists "$chain" || continue
+        "$NFT" -a list chain inet passwall "$chain" 2>/dev/null |
+            sed -n "/comment \"$COMMENT\"/s/.*# handle \\([0-9][0-9]*\\).*/\\1/p" |
+            while IFS= read -r handle; do
+                [ -n "$handle" ] || continue
+                "$NFT" delete rule inet passwall "$chain" handle "$handle" >/dev/null 2>&1 || true
+            done
+    done
+}
+
+case "${1:-watch}" in
+    once)
+        ensure_rules
+        ;;
+    cleanup)
+        cleanup_rules
+        ;;
+    watch)
+        trap 'exit 0' INT TERM
+        while :; do
+            ensure_rules
+            # PassWall flushes/recreates its chains during restart. Re-check
+            # frequently so the bypass is restored as soon as the chains return.
+            sleep 1
+        done
+        ;;
+    *)
+        echo "Usage: $0 {watch|once|cleanup}" >&2
+        exit 2
+        ;;
+esac
