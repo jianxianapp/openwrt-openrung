@@ -32,7 +32,7 @@ endef
 
 define Package/openrung-client/prerm
 #!/bin/sh
-[ -n "${IPKG_INSTROOT}" ] && exit 0
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
 [ "$1" = "remove" ] || exit 0
 [ -x /etc/init.d/openrung ] && /etc/init.d/openrung stop >/dev/null 2>&1 || true
 [ -x /usr/libexec/openrung-passwall-guard ] && /usr/libexec/openrung-passwall-guard cleanup
