@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Apply the explicitly supported Linux socket-routing changes to Sing-box goldens.
+"""Synchronize only intentional Linux socket-routing deltas in Sing-box goldens.
 
-The upstream config builder rejects the reserved fake-IP ranges in TUN mode.
-The OpenWrt client also requires SO_MARK=0xff on its VLESS outbound. These
-are intentional expected-output changes; the Go golden test still verifies
-the actual generated JSON against these fixtures and catches unrelated drift.
+Every VLESS proxy outbound receives routing_mark=0xff. The reserved fake-IP
+range rejection is expected only when the generated DNS config actually has a
+fakeip server; ordinary TUN and split-tunnel configs must not receive it.
 """
 from pathlib import Path
 import json
@@ -16,28 +15,46 @@ if not golden_dir.is_dir():
     raise SystemExit(f"missing sing-box golden directory: {golden_dir}")
 
 updated = 0
-checked = 0
-tun_checked = 0
+checked_vless = 0
+checked_fakeip = 0
+
 for path in sorted(golden_dir.glob("*.golden.json")):
     original = path.read_text(encoding="utf-8")
     data = json.loads(original)
+
     for outbound in data.get("outbounds", []):
         if outbound.get("tag") == "proxy" and outbound.get("type") == "vless":
-            checked += 1
+            checked_vless += 1
             outbound["routing_mark"] = 255
 
+    dns_servers = data.get("dns", {}).get("servers", [])
+    fakeip_enabled = any(
+        isinstance(server, dict)
+        and server.get("tag") == "fakeip"
+        and server.get("type") == "fakeip"
+        for server in dns_servers
+    )
     inbounds = data.get("inbounds", [])
-    if inbounds and inbounds[0].get("type") == "tun":
-        tun_checked += 1
-        rules = data.get("route", {}).get("rules", [])
+    tun_mode = any(
+        isinstance(inbound, dict) and inbound.get("type") == "tun"
+        for inbound in inbounds
+    )
+
+    if tun_mode and fakeip_enabled:
+        checked_fakeip += 1
+        rules = data.setdefault("route", {}).setdefault("rules", [])
         fake_ip_rule = {
             "ip_cidr": ["198.18.0.0/15", "fc00::/18"],
             "action": "reject",
             "no_drop": True,
         }
-        if not any(rule.get("ip_cidr") == fake_ip_rule["ip_cidr"] for rule in rules):
-            # DNS hijack rules must remain first; reject synthetic destinations
-            # before user routing/bypass rules and the terminal UDP/443 reject.
+        if not any(
+            isinstance(rule, dict)
+            and rule.get("ip_cidr") == fake_ip_rule["ip_cidr"]
+            for rule in rules
+        ):
+            # DNS hijack rules stay first; reject synthetic destinations before
+            # user routing/bypass rules and the terminal UDP/443 reject.
             insert_at = 2 if len(rules) >= 2 else len(rules)
             rules.insert(insert_at, fake_ip_rule)
 
@@ -46,11 +63,10 @@ for path in sorted(golden_dir.glob("*.golden.json")):
         path.write_text(canonical, encoding="utf-8")
         updated += 1
 
-if checked == 0:
+if checked_vless == 0:
     raise SystemExit("no VLESS proxy outbounds found in sing-box golden fixtures")
-if tun_checked == 0:
-    raise SystemExit("no TUN-mode golden fixtures found; refusing incomplete synchronization")
 print(
-    f"Verified {checked} VLESS golden outbounds and {tun_checked} TUN fixtures; "
-    f"updated {updated} fixture files with routing_mark=255 and reserved fake-IP rejection (no trailing LF)"
+    f"Verified {checked_vless} VLESS outbounds; "
+    f"applied fake-IP rejection only to {checked_fakeip} TUN fixtures "
+    f"that contain an actual fakeip DNS server; updated {updated} fixture files"
 )
