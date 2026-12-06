@@ -18,7 +18,7 @@ command -v opkg
 以 root 登录目标设备，直接执行这一条命令：
 
 ```sh
-wget -O- https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh | sh
+wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
 ```
 
 安装器从 GitHub `/releases/latest` 获取最新正式版本，下载 `openrung-client_x86_64.ipk`、`luci-app-openrung_all.ipk` 和 `IPK-SHA256SUMS`，先校验再安装。无需手动下载、解压或指定版本；不存在对应资产或摘要校验失败时会停止。
