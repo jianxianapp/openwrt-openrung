@@ -7,7 +7,7 @@ OpenRung 是面向 OpenWrt 的网络连接客户端与 LuCI 管理界面。本�
 以 root 登录目标设备，直接执行这一条命令：
 
 ```sh
-wget -O- https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh | sh
+wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
 ```
 
 安装器自动检测系统与架构，从 GitHub 获取最新正式 Release，下载客户端和 LuCI 两个 IPK，校验 SHA256 后安装并启动服务。无需手动下载 IPK、填写版本号或解压文件。安装失败会明确报错并停止。
