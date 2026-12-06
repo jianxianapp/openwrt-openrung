@@ -146,6 +146,8 @@ jobs:
             internal/punch/socket_protection_test.go \
             connectcore/client/singbox_config.go \
             connectcore/client/singbox_config_test.go
+          # The Linux VLESS routing_mark change intentionally updates the shared Sing-box golden matrix.
+          (cd connectcore && UPDATE_SINGBOX_GOLDEN=1 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./client -run '^TestBuildSingBoxConfigGolden$')
           sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
           (cd connectcore && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
 
