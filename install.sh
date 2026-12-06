@@ -1,6 +1,6 @@
 #!/bin/sh
-# OpenRung x86_64 / ARM64 / ARMv7 安装器（x86_64 正式发布为独立 IPK/APK）
-# 仅安装本 Release 已构建的 x86_64、ARM64 和 ARMv7 目标；不跨 ABI 猜测安装。
+# OpenRung x86_64 / ARM 全系列小端 ABI 安装器
+# 仅安装本 Release 已构建的精确 CPU/软件包 ABI；不跨 ABI 猜测安装。
 set -eu
 
 REPO="mengxianbo/openwrt-openrung"
@@ -110,7 +110,7 @@ case "$CPU_ARCH" in
     LUCI="luci-app-openrung-$SUFFIX.ipk"
     fi
     ;;
-  armv7l|armv7)
+  armv5*|armv6*|armv7l|armv7)
     if [ "$PM" = "apk" ]; then
       ARCH="$(apk --print-arch 2>/dev/null || true)"
       FW="arm32-apk"
@@ -128,7 +128,15 @@ case "$CPU_ARCH" in
     CHECKSUMS="ARM-SHA256SUMS"
     EXPECT_PM="opkg"
     # Prefer the most specific ABI that the firmware explicitly advertises.
-    if printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a15_neon-vfpv4([[:space:]]|$)'; then
+    if printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_arm1176jzf-s_vfp([[:space:]]|$)'; then
+      ARCH="arm_arm1176jzf-s_vfp"; SUFFIX="arm-arm1176jzf-s-vfp"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_arm926ej-s([[:space:]]|$)'; then
+      ARCH="arm_arm926ej-s"; SUFFIX="arm-arm926ej-s"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_xscale([[:space:]]|$)'; then
+      ARCH="arm_xscale"; SUFFIX="arm-xscale"
+    elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_mpcore_vfp([[:space:]]|$)'; then
+      ARCH="arm_mpcore_vfp"; SUFFIX="arm-mpcore-vfp"
+    elif    if printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a15_neon-vfpv4([[:space:]]|$)'; then
       ARCH="arm_cortex-a15_neon-vfpv4"; SUFFIX="arm-cortex-a15"
     elif printf '%s\n' "$OPKG_ARCHES" | grep -Eq '(^|[[:space:]])arm_cortex-a9_vfpv3-d16([[:space:]]|$)'; then
       ARCH="arm_cortex-a9_vfpv3-d16"; SUFFIX="arm-cortex-a9-vfpv3-d16"
@@ -160,14 +168,14 @@ case "$CPU_ARCH" in
     [ -r /etc/openwrt_release ] || die "找不到 /etc/openwrt_release；本安装器仅适用于 OpenWrt 系列固件。"
     ;;
   *)
-    die "暂不支持 CPU 架构：$CPU_ARCH。当前正式版包含 x86_64、ARM64 和 ARMv7 小端 ABI。"
+    die "暂不支持 CPU 架构：$CPU_ARCH。当前正式版包含 x86_64、ARM64，以及 ARMv5/ARMv6/ARMv7 小端 ABI。"
     ;;
 esac
 
 # ARM 包按实际 package ABI 选择；同时识别固件发行版用于日志和审计，
 # 不把 CPU 架构相同误当成所有固件版本都兼容。
 case "$CPU_ARCH" in
-  aarch64|arm64|armv7l|armv7)
+  aarch64|arm64|armv5*|armv6*|armv7l|armv7)
     ARM_OS_ID="$(lower "$ID")"
     ARM_OS_DESC="$(lower "$DESC")"
     ARM_OS_RELEASE="$(lower "$RELEASE")"
