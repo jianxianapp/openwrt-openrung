@@ -86,7 +86,19 @@ awk -v a="$CLIENT" -v b="$LUCI" '
 sha256sum -c selected.sha256 || die "SHA256 校验失败，停止安装。"
 
 say "开始安装两个 IPK"
-opkg update || die "opkg update 失败；请先修复 OpenWrt 软件源。"
+# Some third-party/optional feeds may be unavailable. Require the core official
+# indexes to refresh successfully, but do not abort solely because an optional
+# feed (for example kenzo or small) is unavailable.
+if opkg update >"$WORK/opkg-update.log" 2>&1; then
+  cat "$WORK/opkg-update.log"
+else
+  cat "$WORK/opkg-update.log"
+  for feed in core base luci packages; do
+    grep -q "Updated list of available packages in /var/opkg-lists/openwrt_$feed" "$WORK/opkg-update.log" ||
+      die "关键官方软件源 openwrt_$feed 更新失败；请检查网络和软件源配置。"
+  done
+  say "警告：部分非关键软件源更新失败，但核心官方软件源已更新，继续安装。"
+fi
 opkg install "./$CLIENT" || die "openrung-client 安装失败。"
 opkg install "./$LUCI" || die "luci-app-openrung 安装失败。"
 [ -x /etc/init.d/openrung ] || die "安装后未找到 /etc/init.d/openrung。"
