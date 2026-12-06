@@ -17,7 +17,7 @@ chain_exists() {
 
 has_mark_rule() {
     "$NFT" -a list chain inet passwall "$1" 2>/dev/null |
-        grep -Eq "meta mark (0x4f52|20306)( counter)? return"
+        grep -Eq "meta mark (0x0*4f52|20306)( counter)? return"
 }
 
 ensure_rules() {
