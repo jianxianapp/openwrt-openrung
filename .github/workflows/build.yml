@@ -444,6 +444,48 @@ jobs:
           print("PASS: openrung-client: third-party notices verified")
           PY
 
+      - name: Prepare previous stable IPK for upgrade test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p upgrade-test
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/openrung-x86_64-universal-v1.1.0"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            "${BASE}/openrung-client-openwrt-24.10.8.ipk" \
+            -o upgrade-test/old-openrung-client.ipk
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 \
+            "${BASE}/luci-app-openrung-openwrt-24.10.8.ipk" \
+            -o upgrade-test/old-luci-app-openrung.ipk
+          test -s upgrade-test/old-openrung-client.ipk
+          test -s upgrade-test/old-luci-app-openrung.ipk
+
+      - name: Test IPK install and in-place upgrade in OpenWrt 24.10 rootfs
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -e PACKAGE_VERSION="${PACKAGE_VERSION}" \
+            -v "${GITHUB_WORKSPACE}:/packages:ro" \
+            openwrt/rootfs:x86_64-openwrt-24.10 \
+            sh -c '
+              set -e
+              [ ! -d ./scripts ] && ./setup.sh
+              mkdir -p /var/lock
+              opkg update
+              opkg install /packages/upgrade-test/old-openrung-client.ipk /packages/upgrade-test/old-luci-app-openrung.ipk
+              OLD_VERSION="$(opkg status openrung-client | sed -n "s/^Version: //p" | head -n 1)"
+              test -n "$OLD_VERSION"
+              opkg install /packages/openrung-client_${PACKAGE_VERSION}_x86_64.ipk /packages/luci-app-openrung_${PACKAGE_VERSION}_all.ipk
+              NEW_VERSION="$(opkg status openrung-client | sed -n "s/^Version: //p" | head -n 1)"
+              test "$NEW_VERSION" = "$PACKAGE_VERSION"
+              test "$NEW_VERSION" != "$OLD_VERSION"
+              opkg list-installed | grep -q "^openrung-client - "
+              opkg list-installed | grep -q "^luci-app-openrung - "
+              test -x /etc/init.d/openrung
+              test -x /usr/libexec/openrung-client.bin
+              echo "PASS: old release installed, new ${PACKAGE_VERSION} upgraded in place"
+            '
+
       - name: Upload packages as workflow artifact
         uses: actions/upload-artifact@v4
         with:
