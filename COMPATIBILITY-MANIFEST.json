@@ -17,8 +17,6 @@
     ],
     "sdk_target": "x86",
     "sdk_subtarget": "64",
-    "sdk_file": "openwrt-sdk-24.10.3-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst",
-    "sdk_sha256": "5e189d938c2320c4c86a9565133970436a7ddf684ef8d01ee1c18c561c4ed643",
     "package_manager": "opkg",
     "package_format": "ipk",
     "client_package_arch": "x86_64",
