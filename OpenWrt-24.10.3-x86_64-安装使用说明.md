@@ -2,7 +2,7 @@
 
 本说明只适用于官方 OpenWrt 24.10.3 r28872-daca7c049b、x86_64/amd64、opkg/IPK。
 
-## 1. 安装前确认
+## 1. 安装前确认（可选）
 
 ```sh
 cat /etc/openwrt_release
@@ -15,13 +15,13 @@ command -v opkg
 
 ## 2. 一键安装
 
+以 root 登录目标设备，直接执行这一条命令：
+
 ```sh
-wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh
-chmod 755 /tmp/openrung-install.sh
-sh /tmp/openrung-install.sh
+wget -O- https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh | sh
 ```
 
-安装器从 GitHub `/releases/latest` 获取最新正式版本，下载 `openrung-client_x86_64.ipk`、`luci-app-openrung_all.ipk` 和 `IPK-SHA256SUMS`，先校验再安装。不存在对应资产或摘要校验失败时会停止。
+安装器从 GitHub `/releases/latest` 获取最新正式版本，下载 `openrung-client_x86_64.ipk`、`luci-app-openrung_all.ipk` 和 `IPK-SHA256SUMS`，先校验再安装。无需手动下载、解压或指定版本；不存在对应资产或摘要校验失败时会停止。
 
 ## 3. 四种部署环境
 
@@ -50,7 +50,7 @@ logread -e openrung | tail -100
 
 ## 6. 升级
 
-再次执行第 2 节的一键安装命令。opkg 会对已安装包进行原位升级，配置文件 `/etc/config/openrung` 应保留。升级后重复第 5 节检查。
+再次执行第 2 节的同一条一键安装命令。opkg 会对已安装包进行原位升级，配置文件 `/etc/config/openrung` 应保留。升级后重复第 5 节检查。
 
 ## 7. 卸载
 
