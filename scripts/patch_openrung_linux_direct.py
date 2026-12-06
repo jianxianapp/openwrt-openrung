@@ -511,7 +511,9 @@ import (
 func protectPacketConn(net.PacketConn, wsscore.SocketProtector) error { return nil }
 ''')
 
-write_new("internal/punch/socket_protection.go", r'''//go:build linux\n\npackage punch
+write_new("internal/punch/socket_protection.go", r'''//go:build linux
+
+package punch
 
 import (
 	"errors"
