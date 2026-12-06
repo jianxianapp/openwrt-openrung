@@ -117,13 +117,31 @@ jobs:
           downloaded=0
           for base in "${SDK_BASES[@]}"; do
             url="${base}${SDK_PATH}"
+            expected_sha="${SDK_SHA256}"
             echo "Trying SDK source: ${url}"
+            # SNAPSHOT artifacts are rolling: obtain the checksum for this exact
+            # filename from the same official release directory instead of
+            # comparing against a stale, hard-coded digest from an older build.
+            if [[ "${RELEASE}" == *SNAPSHOT* ]]; then
+              sums_tmp="/tmp/openwrt-sdk-sha256sums"
+              if ! curl --fail --location --silent --show-error \
+                --retry 3 --retry-all-errors --retry-delay 5 --connect-timeout 30 \
+                --output "${sums_tmp}" "${base}${SDK_PATH%/*}/sha256sums"; then
+                echo "SDK checksum manifest unavailable from ${base}" >&2
+                continue
+              fi
+              expected_sha="$(awk -v file="${SDK_FILE}" '$2 == file || $2 == "*" file {print $1; exit}' "${sums_tmp}")"
+              if [[ ! "${expected_sha}" =~ ^[0-9a-fA-F]{64}$ ]]; then
+                echo "No valid SHA256 entry for ${SDK_FILE} in ${base} manifest" >&2
+                continue
+              fi
+            fi
             rm -f "${SDK_TMP}"
             if curl --fail --location --silent --show-error \
               --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 180 \
               --connect-timeout 30 --max-time 1200 \
               --output "${SDK_TMP}" "${url}"; then
-              if echo "${SDK_SHA256}  ${SDK_TMP}" | sha256sum -c -; then
+              if echo "${expected_sha}  ${SDK_TMP}" | sha256sum -c -; then
                 downloaded=1
                 break
               fi
