@@ -1,10 +1,10 @@
-# OpenRung for OpenWrt（x86_64 / ARM64 / ARMv7）
+# OpenRung for OpenWrt（x86_64 / ARM64 / ARMv5 / ARMv6 / ARMv7）
 
 ![Open Source](https://img.shields.io/badge/Open%20Source-Public%20Repository-blue?logo=github)
-![Platform](https://img.shields.io/badge/Platform-OpenWrt%20x86__64%20%7C%20ARM64%20%7C%20ARMv7-blue)
+![Platform](https://img.shields.io/badge/Platform-OpenWrt%20x86__64%20%7C%20ARM64%20%7C%20ARMv5%2Fv6%2Fv7-blue)
 ![Build](https://img.shields.io/badge/Build-GitHub%20Actions-success)
 
-面向 OpenWrt 系列固件的 OpenRung CLI + 中文 LuCI 管理包。项目提供 x86_64 七固件安装包，以及 ARM64、ARMv7 对应架构的软件包和自动识别安装逻辑。
+面向 OpenWrt 系列固件的 OpenRung CLI + 中文 LuCI 管理包。项目提供 x86_64 固件安装包，以及 ARM64、ARMv5、ARMv6、ARMv7 小端 ABI 对应的软件包和自动识别安装逻辑。
 
 > **默认安装版本：** [OpenRung 八固件统一正式版 v1.1.0（x86_64 + ARM64 + ARMv7）](https://github.com/mengxianbo/openwrt-openrung/releases/tag/openrung-x86_64-universal-v1.1.0)。此默认来源固定为该标签，不受其他 Release 发布时间影响。
 
@@ -27,7 +27,7 @@ sh /tmp/openrung-install.sh
 
 **自动识别与安全停止：** 安装器检测 CPU 架构、固件 ID/版本/描述、系统信息、实际包管理器（APK/OPKG）和软件包 ABI，再选择已构建的匹配包。下载核心包、LuCI 包及 SHA256 清单后，必须先校验通过才安装。固件无法确认、架构/ABI/包管理器不匹配、Release 资产缺失或 SHA256 校验失败时，安装器立即停止，不会猜测包、跨格式混装或强制安装。
 
-**支持边界：** 当前覆盖本项目构建清单中的 x86_64 固件目标，以及明确列出的 ARM64、ARMv7 小端 ABI；不代表支持所有 OpenWrt 衍生固件、任意历史/未来版本或 MIPS、RISC-V 等未构建架构。实际设备仍须满足包格式和 ABI 要求。
+**支持边界：** 当前覆盖本项目构建清单中的 x86_64 固件目标，以及明确列出的 ARM64、ARMv5、ARMv6、ARMv7 小端 ABI；不代表支持所有 OpenWrt 衍生固件、任意历史/未来版本或 MIPS、RISC-V 等未构建架构。实际设备仍须满足包格式和 ABI 要求。
 
 **统一安装入口：** 安装器固定使用「OpenRung 八固件统一正式版 v1.1.0」，再依据设备 CPU 架构、固件 ID/版本/系统描述、ABI 和实际包管理器选择匹配的软件包。官方 OpenWrt x86_64 按稳定分支匹配：23.05.x 使用 23.05 分支 IPK，24.10.x（包括 24.10.3）使用 24.10 分支 IPK，25.12.x 使用 25.12 分支 APK。下载后执行 SHA256 校验；所选资产缺失、校验失败、ABI/包管理器不匹配时会停止，不会强行安装。
 
@@ -58,9 +58,11 @@ sh /tmp/openrung-install.sh
 | 架构 | OpenWrt package arch | 包格式 | 说明 |
 |---|---|---|---|
 | ARM64 | `aarch64_generic`、`aarch64_armv8-a`、`aarch64_cortex-a53/a72/a76` | IPK；`aarch64_generic` 另有 APK | ARM64 / ARMv8 |
+| ARMv5 | `arm_arm926ej-s`、`arm_xscale` | IPK | Go `GOARM=5` |
+| ARMv6 | `arm_arm1176jzf-s_vfp`、`arm_mpcore_vfp` | IPK | Go `GOARM=6` |
 | ARMv7 | `arm_cortex-a5/a7/a8/a9/a15` 及清单列出的 VFP/NEON ABI | IPK；`arm_cortex-a15_neon-vfpv4` 另有 APK | Go `GOARM=7` |
 
-ARM IPK 与 APK 分别使用 `ARM-SHA256SUMS`、`ARM-APK-SHA256SUMS`。安装器会检查 CPU 架构、包管理器和包 ABI；不匹配即停止。32 位 ARM 仅接受 `armv7l` / `armv7`，ARMv5/v6、未列出的 ARMv7 ABI，以及未列出的 ARM64 package arch 不在当前支持范围内。完整映射以 [兼容性清单](./COMPATIBILITY-MANIFEST.json) 为准。
+ARM IPK 与 APK 分别使用 `ARM-SHA256SUMS`、`ARM-APK-SHA256SUMS`。安装器会检查 CPU 架构、包管理器和包 ABI；不匹配即停止。32 位 ARM 按 `uname -m` 和 `opkg/apk` 实际 ABI 自动识别；ARMv5/v6 的当前正式构建为 IPK，APK 只对明确列出的 SDK ABI 开放。未列出的 ABI 不会被强行安装。完整映射以 [兼容性清单](./COMPATIBILITY-MANIFEST.json) 为准。
 
 ## 手动下载、SHA256 校验与安装（进阶）
 
