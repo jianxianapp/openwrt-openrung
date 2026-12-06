@@ -30,6 +30,15 @@ define Package/openrung-client/conffiles
 /etc/config/openrung
 endef
 
+define Package/openrung-client/prerm
+#!/bin/sh
+[ -n "${IPKG_INSTROOT}" ] && exit 0
+[ "$1" = "remove" ] || exit 0
+[ -x /etc/init.d/openrung ] && /etc/init.d/openrung stop >/dev/null 2>&1 || true
+[ -x /usr/libexec/openrung-passwall-guard ] && /usr/libexec/openrung-passwall-guard cleanup
+exit 0
+endef
+
 define Package/openrung-client/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
