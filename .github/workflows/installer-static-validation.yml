@@ -80,6 +80,22 @@ jobs:
           grep -Fq 'luci-app-openrung-immortalwrt-25.12.2.apk' install.sh
 
 
+      - name: Verify fixed proxy, DNS propagation and network configuration isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'OPENRUNG_PROXY_PORT=44025' package/openrung-client/openrung.init
+          grep -Fq 'OPENRUNG_DNS_SERVERS="$dns_primary $dns_secondary"' package/openrung-client/openrung.init
+          grep -Fq '127.0.0.1:44025' package/openrung-client/openrung.init
+          if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then
+            echo "OpenRung must not modify gateway, DHCP or firewall UCI sections" >&2
+            exit 1
+          fi
+          if grep -En '(^|[;&|[:space:]])(iptables|ip6tables|nft)[[:space:]]+(add|insert|delete|flush|replace)' install.sh package/openrung-client/openrung.init; then
+            echo "OpenRung installer/service must not mutate firewall rules" >&2
+            exit 1
+          fi
+
       - name: Verify ARMv5/v6/v7 and safe release gating
         shell: bash
         run: |
