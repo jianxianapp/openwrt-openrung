@@ -1,4 +1,4 @@
-name: Publish OpenRung x86_64 Release
+name: Validate OpenWrt x86_64 SDK Matrix Artifacts
 
 on:
   workflow_run:
@@ -11,23 +11,18 @@ on:
 
 permissions:
   actions: read
-  contents: write
+  contents: read
 
 concurrency:
-  group: openrung-x86_64-release
+  group: openrung-x86_64-artifact-validation
   cancel-in-progress: false
 
 jobs:
-  publish:
+  validate:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout verified installer source
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-
-      - name: Download x86_64 build artifacts only
+      - name: Download artifacts from the exact SDK Matrix run
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -36,88 +31,66 @@ jobs:
           merge-multiple: true
           path: release-assets
 
-      - name: Verify and stage x86_64 release payload
+      - name: Validate all five x86_64 firmware bundles
         shell: bash
         run: |
           set -euo pipefail
+          command -v unzip >/dev/null
+          command -v sha256sum >/dev/null
           test -d release-assets
-          mkdir -p final-release
-          bundles=(
-            "openrung-openwrt-23.05.6-x86_64-bundle.zip"
-            "openrung-openwrt-24.10.8-x86_64-bundle.zip"
-            "openrung-openwrt-25.12.6-x86_64-bundle.zip"
-            "openrung-openwrt-25.12-SNAPSHOT-x86_64-bundle.zip"
-            "openrung-immortalwrt-25.12.2-x86_64-bundle.zip"
+
+          declare -A expected_ext=(
+            ["openrung-openwrt-23.05.6-x86_64-bundle.zip"]="ipk"
+            ["openrung-openwrt-24.10.8-x86_64-bundle.zip"]="ipk"
+            ["openrung-openwrt-25.12.6-x86_64-bundle.zip"]="apk"
+            ["openrung-openwrt-25.12-SNAPSHOT-x86_64-bundle.zip"]="apk"
+            ["openrung-immortalwrt-25.12.2-x86_64-bundle.zip"]="apk"
           )
-          for bundle in "${bundles[@]}"; do
-            archive="release-assets/$bundle"
-            test -s "$archive"
-            unzip -t "$archive"
-            mapfile -t members < <(unzip -Z1 "$archive" | grep -E '^(openrung-client|luci-app-openrung)-.*\\.(ipk|apk)
-          echo "Verified x86_64 release files:"
-          ls -lh final-release
 
-      - name: Create immutable GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          TAG="openrung-x86_64-universal-v1.2.7"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; refusing to overwrite it." >&2
-            exit 1
-          fi
-          gh release create "$TAG" final-release/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$SOURCE_SHA" \
-            --title "OpenRung x86_64 v1.2.7" \
-            --notes "正式版 v1.2.7（仅 x86_64）。
+          for archive in "${!expected_ext[@]}"; do
+            path="release-assets/$archive"
+            test -s "$path" || { echo "Missing x86_64 bundle: $archive" >&2; exit 1; }
+            unzip -t "$path"
+            mapfile -t members < <(unzip -Z1 "$path" | grep -E '^((openrung-client|luci-app-openrung)-.*)\.${expected_ext[$archive]}$' || true)
+            test "${#members[@]}" -eq 2 || {
+              echo "Expected exactly two ${expected_ext[$archive]} packages in $archive; found ${#members[@]}" >&2
+              unzip -Z1 "$path" >&2
+              exit 1
+            }
+            printf '%s\n' "${members[@]}" | grep -q '^openrung-client-'
+            printf '%s\n' "${members[@]}" | grep -q '^luci-app-openrung-'
 
-          构建来源：$SOURCE_SHA
-          Actions 构建运行：$RUN_ID
-
-          包含 OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT，以及 ImmortalWrt 25.12.2 的 x86_64 软件包。
-          本版本不包含 ARM 软件包。\n          直接提供 10 个独立 IPK/APK 安装包（核心程序与 LuCI 界面），附带 SHA256SUMS 和 install.sh；不发布 ZIP 整包。"
-)
-            test "${#members[@]}" -eq 2
-            unzip -j "$archive" "${members[0]}" "${members[1]}" -d final-release/
+            if [ "${expected_ext[$archive]}" = "ipk" ]; then
+              while IFS= read -r member; do
+                unzip -p "$path" "$member" > "/tmp/$member"
+                gzip -t "/tmp/$member"
+                tar -tzf "/tmp/$member" >/dev/null
+                rm -f "/tmp/$member"
+              done < <(printf '%s\n' "${members[@]}")
+            else
+              while IFS= read -r member; do
+                magic="$(unzip -p "$path" "$member" | head -c 4 | od -An -tx1 | tr -d ' \n')"
+                test "$magic" = "41444264" || {
+                  echo "Invalid APK container in $archive: $member ($magic)" >&2
+                  exit 1
+                }
+              done < <(printf '%s\n' "${members[@]}")
+            fi
+            echo "PASS: $archive"
           done
-          COUNT="$(find final-release -maxdepth 1 -type f \\( -name '*.ipk' -o -name '*.apk' \\) | wc -l)"
-          test "$COUNT" -eq 10
-          if find final-release -maxdepth 1 -type f | grep -Eiq 'arm|aarch64'; then
-            echo "ARM artifact detected; refusing to publish." >&2
+
+          count="$(find release-assets -maxdepth 1 -type f -name '*-x86_64-bundle.zip' | wc -l)"
+          test "$count" -eq 5 || {
+            echo "Expected exactly 5 x86_64 bundles, found $count" >&2
+            find release-assets -maxdepth 1 -type f -printf '%f\n' | sort
+            exit 1
+          }
+
+          if find release-assets -maxdepth 1 -type f -printf '%f\n' | grep -Eiq '(^|[-_])(arm|aarch64)([-_.]|$)'; then
+            echo "ARM artifact found in x86_64 validation payload" >&2
             exit 1
           fi
-          (cd final-release && sha256sum *.ipk *.apk > SHA256SUMS)
-          cp install.sh final-release/install.sh
-          sh -n final-release/install.sh
-          echo "Verified x86_64 release files:"
-          ls -lh final-release
 
-      - name: Create immutable GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          TAG="openrung-x86_64-universal-v1.2.6"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; refusing to overwrite it." >&2
-            exit 1
-          fi
-          gh release create "$TAG" final-release/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$SOURCE_SHA" \
-            --title "OpenRung x86_64 v1.2.6" \
-            --notes "正式版 v1.2.6（仅 x86_64）。
-
-          构建来源：$SOURCE_SHA
-          Actions 构建运行：$RUN_ID
-
-          包含 OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT，以及 ImmortalWrt 25.12.2 的 x86_64 软件包。
-          本版本不包含 ARM 软件包。\n          附带 install.sh：自动识别固件并下载对应 ZIP 整包，先校验 SHA256，再解压并安装核心包与 LuCI 包。"
+          echo "All five x86_64 bundles passed archive, package-count and format checks."
+          echo "Source SHA: ${{ github.event.workflow_run.head_sha }}"
+          echo "SDK Matrix run: ${{ github.event.workflow_run.html_url }}"
