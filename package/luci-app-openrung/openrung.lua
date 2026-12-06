@@ -1,7 +1,7 @@
 local sys = require "luci.sys"
 
 local m = Map("openrung", translate("OpenRung"),
-    translate("开启服务后自动发现并连接可用节点；失败自动重试、断线自动恢复。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
+    translate("开启服务后自动发现并连接可用节点；支持手动重新连接和按国家/地区指定连接。不修改系统 DNS、PassWall、防火墙、NAT 或默认路由。"))
 local s = m:section(NamedSection, "main", "openrung", translate("服务设置"))
 s.addremove = false
 
@@ -21,6 +21,32 @@ dns_secondary.datatype = "ipaddr"
 dns_secondary.rmempty = false
 dns_secondary.default = "8.8.8.8"
 dns_secondary.description = translate("主 DNS 失败时自动切换；主 DNS 恢复后重新优先使用主 DNS。")
+
+local relay_country = s:option(Value, "relay_country", translate("指定节点国家/地区代码"))
+relay_country.rmempty = true
+function relay_country.validate(self, value)
+    if value == "" or (#value == 2 and value:match("^[A-Za-z][A-Za-z]$")) then
+        return value
+    end
+    return nil, translate("请输入两位 ISO 国家代码，例如 us、jp、sg。")
+end
+relay_country.description = translate("填写两位 ISO 国家代码，例如 us、jp、sg")
+
+local reconnect = s:option(Button, "_reconnect", translate("手动重新连接"))
+reconnect.inputtitle = translate("按当前选择重新连接")
+reconnect.inputstyle = "apply"
+reconnect.description = translate("保存上方节点条件后，重启 OpenRung 连接进程并重新建立上游连接；本地 SOCKS5 端口保持 127.0.0.1:44025。")
+function reconnect.write(self, section)
+    sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
+end
+
+local restart = s:option(Button, "_restart_service", translate("重启服务"))
+restart.inputtitle = translate("重启 OpenRung 服务")
+restart.inputstyle = "reload"
+restart.description = translate("重新启动 OpenRung 服务；保留当前所有配置，不清除或更改任何设置。")
+function restart.write(self, section)
+    sys.call("/etc/init.d/openrung restart >/dev/null 2>&1 &")
+end
 
 local status = s:option(DummyValue, "_status", translate("运行状态"))
 status.rawhtml = false
