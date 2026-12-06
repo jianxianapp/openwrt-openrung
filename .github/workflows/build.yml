@@ -83,7 +83,7 @@ jobs:
             internal/punch/socket_protection_test.go \
             connectcore/client/singbox_config.go \
             connectcore/client/singbox_config_test.go
-          # Apply only intentional config deltas to expected fixtures: routing_mark=0xff
+          # Apply only intentional config deltas to expected fixtures: routing_mark=0x4f52
           # and TUN fake-IP reserved-range rejection. Tests still compare generated output.
           python3 ../scripts/sync_openrung_singbox_goldens.py .
 
@@ -149,6 +149,10 @@ jobs:
           install -m 0755 \
             package/openrung-client/openrung.init \
             work/client/etc/init.d/openrung
+
+          install -m 0755 \
+            package/openrung-client/openrung-passwall-guard \
+            work/client/usr/libexec/openrung-passwall-guard
 
           # opkg runs this after installation to register the init script.
           install -m 0755 \
@@ -364,6 +368,7 @@ jobs:
           sh -n package/openrung-client/openrung-client-wrapper
           sh -n package/openrung-client/openrung.init
           sh -n package/openrung-client/openrung.postinst
+          sh -n package/openrung-client/openrung-passwall-guard
 
           for pkg in \
             openrung-client_${PACKAGE_VERSION}_x86_64.ipk \
