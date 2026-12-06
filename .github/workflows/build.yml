@@ -152,7 +152,7 @@ jobs:
             work/client/etc/config/openrung
 
           # Preserve service enablement and independent DNS; listener is fixed at 127.0.0.1:44025.
-          printf '/etc/config/openrung\\n' > work/client/CONTROL/conffiles
+          printf '/etc/config/openrung\n' > work/client/CONTROL/conffiles
 
           install -m 0755 \
             package/openrung-client/openrung.init \
