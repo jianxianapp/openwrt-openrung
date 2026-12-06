@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       openrung_ref:
-        description: "OpenRung git ref (tag/branch/commit)"
+        description: "Pinned official OpenRung source ref; change only for deliberate source upgrades"
         required: false
         default: "9240c6aa1224dc39f998dbcd45a8f7974b1973c1"
   pull_request:
@@ -447,7 +447,7 @@ jobs:
           print("PASS: openrung-client: third-party notices verified")
           PY
 
-      - name: Prepare previous stable IPK for upgrade test
+      - name: Download previous x86_64 IPK release for upgrade test
         shell: bash
         run: |
           set -euo pipefail
@@ -512,6 +512,7 @@ jobs:
               test -x /usr/libexec/openrung-client.bin
               echo "PASS: old release installed, new ${PACKAGE_VERSION} upgraded in place on 24.10.3"
             '
+
       - name: Upload packages as workflow artifact
         uses: actions/upload-artifact@v4
         with:
