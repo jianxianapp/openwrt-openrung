@@ -76,7 +76,12 @@ jobs:
           if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then exit 1; fi
           if grep -En '(^|[;&|[:space:]])(iptables|ip6tables|nft)[[:space:]]+(add|insert|delete|flush|replace)' install.sh package/openrung-client/openrung.init; then exit 1; fi
           sh -n package/openrung-client/openrung-passwall-guard
+          sh -n package/openrung-client/openrung.prerm
+          sh -n scripts/test_passwall_guard.sh
+          sh scripts/test_passwall_guard.sh package/openrung-client/openrung-passwall-guard
           grep -Fq 'MARK="0x4f52"' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'routing_mark":    20306' scripts/patch_openrung_linux_direct.py
+          grep -Fq 'outbound["routing_mark"] = 20306' scripts/sync_openrung_singbox_goldens.py
           grep -Fq 'CHAINS="PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT"' package/openrung-client/openrung-passwall-guard
           grep -Fq 'meta mark "$MARK" return comment "$COMMENT"' package/openrung-client/openrung-passwall-guard
           grep -Fq 'sleep 1' package/openrung-client/openrung-passwall-guard
