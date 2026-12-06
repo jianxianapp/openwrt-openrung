@@ -182,7 +182,7 @@ opkg install "./luci-app-openrung-arm32.ipk"
 
 ## 5. ARM APK 手动安装（OpenWrt 25.12）
 
-自动安装器优先推荐第 3 节命令。需要手动安装时，先确认设备 ABI 和包管理器。以下命令分别适用于 OpenWrt 25.12.6 的 ARM64、ARMv7 APK 构建目标。
+自动安装器优先推荐第 3 节命令。需要手动安装时，先确认设备 ABI 和包管理器。以下命令列出 ARM64、ARMv7 示例；ARMv5 `arm_arm926ej-s` / `arm_xscale` 与 ARMv6 `arm_arm1176jzf-s_vfp` 也已纳入 25.12.6 APK 构建矩阵，自动安装器按 APK ABI 选择对应包。
 
 ### 5.1 ARM64（aarch64_generic）
 
