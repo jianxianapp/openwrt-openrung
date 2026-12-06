@@ -30,11 +30,12 @@ sh /tmp/openrung-install.sh
 ## 4. 固定代理端口与网络隔离
 
 - SOCKS5：`127.0.0.1:44025`，不可配置。
+- VLESS TCP、UDP 打洞 Socket：`SO_MARK=0x4f52`（十进制 20306）。
 - DNS 环境变量由 `/etc/init.d/openrung` 传递。
 - VLESS TCP 实际 Socket 标记为 `0xff`。
 - UDP 打洞实际 Socket 标记为 `0xff`。
 - SO_MARK 失败时拒绝建立未保护连接。
-- 不修改现有网关、DHCP、防火墙、NAT、策略路由，不停止 PassWall。
+- 只在 PassWall 的两个 OUTPUT 链添加带专属 comment 的 `meta mark 0x4f52 return` 规则，自动恢复；不修改网关、DHCP、NAT 或策略路由，也不停止 PassWall。
 
 ## 5. 启动与检查
 
