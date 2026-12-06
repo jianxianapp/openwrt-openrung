@@ -58,11 +58,11 @@ sh /tmp/openrung-install.sh
 | 架构 | OpenWrt package arch | 包格式 | 说明 |
 |---|---|---|---|
 | ARM64 | `aarch64_generic`、`aarch64_armv8-a`、`aarch64_cortex-a53/a72/a76` | IPK；`aarch64_generic` 另有 APK | ARM64 / ARMv8 |
-| ARMv5 | `arm_arm926ej-s`、`arm_xscale` | IPK | Go `GOARM=5` |
-| ARMv6 | `arm_arm1176jzf-s_vfp`、`arm_mpcore_vfp` | IPK | Go `GOARM=6` |
+| ARMv5 | `arm_arm926ej-s`、`arm_xscale` | IPK；两种 ABI 均有 APK | Go `GOARM=5` |
+| ARMv6 | `arm_arm1176jzf-s_vfp`、`arm_mpcore_vfp` | IPK；`arm_arm1176jzf-s_vfp` 另有 APK | Go `GOARM=6` |
 | ARMv7 | `arm_cortex-a5/a7/a8/a9/a15` 及清单列出的 VFP/NEON ABI | IPK；`arm_cortex-a15_neon-vfpv4` 另有 APK | Go `GOARM=7` |
 
-ARM IPK 与 APK 分别使用 `ARM-SHA256SUMS`、`ARM-APK-SHA256SUMS`。安装器会检查 CPU 架构、包管理器和包 ABI；不匹配即停止。32 位 ARM 按 `uname -m` 和 `opkg/apk` 实际 ABI 自动识别；ARMv5/v6 的当前正式构建为 IPK，APK 只对明确列出的 SDK ABI 开放。未列出的 ABI 不会被强行安装。完整映射以 [兼容性清单](./COMPATIBILITY-MANIFEST.json) 为准。
+ARM IPK 与 APK 分别使用 `ARM-SHA256SUMS`、`ARM-APK-SHA256SUMS`。安装器会检查 CPU 架构、包管理器和包 ABI；不匹配即停止。32 位 ARM 按 `uname -m` 和 `opkg/apk` 实际 ABI 自动识别；ARMv5/v6 的 IPK 与 APK 均按已验证 SDK ABI 提供；APK 不支持的 ABI 仍会拒绝安装。未列出的 ABI 不会被强行安装。完整映射以 [兼容性清单](./COMPATIBILITY-MANIFEST.json) 为准。
 
 ## 手动下载、SHA256 校验与安装（进阶）
 
