@@ -60,9 +60,6 @@ start_service() {
     procd_close_instance
     logger -t openrung "Automatic node discovery enabled; HTTP/SOCKS5 mixed proxy fixed at 127.0.0.1:44025"
 }
-stop_service() {
-    [ -x "$PASSWALL_GUARD" ] && "$PASSWALL_GUARD" cleanup
-}
 service_triggers() { procd_add_reload_trigger openrung; }
 reload_service() { stop; start; }
 service_running() { proxy_is_listening; }
