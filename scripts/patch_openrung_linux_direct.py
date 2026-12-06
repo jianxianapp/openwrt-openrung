@@ -347,6 +347,58 @@ func physicalDNSServers(paths ...string) ([]string, error) {
 ''')
 
 
+write_new("connectcore/client/singbox_socket_mark_linux_test.go", r'''//go:build linux
+
+package client
+
+import (
+	"context"
+	"net"
+	"net/netip"
+	"syscall"
+	"testing"
+	"time"
+
+	singdialer "github.com/sagernet/sing-box/common/dialer"
+	"github.com/sagernet/sing-box/option"
+	M "github.com/sagernet/sing/common/metadata"
+)
+
+// Exercises the sing-box dialer used by VLESS, then reads SO_MARK from the
+// actual connected kernel socket. This is not a plain Go net.Dialer test.
+func TestSingBoxVLESSDialerAppliesKernelSocketMarkFF(t *testing.T) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil { t.Fatal(err) }
+	defer listener.Close()
+	go func() {
+		conn, acceptErr := listener.Accept()
+		if acceptErr == nil { _ = conn.Close() }
+	}()
+
+	dialer, err := singdialer.NewDefault(context.Background(), option.DialerOptions{RoutingMark: 0xff})
+	if err != nil { t.Fatalf("create sing-box dialer with routing_mark=0xff: %v", err) }
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	target := M.SocksaddrFromNetIP(netip.MustParseAddrPort(listener.Addr().String()))
+	conn, err := dialer.DialContext(ctx, "tcp", target)
+	if err != nil { t.Fatalf("sing-box protected TCP dial: %v", err) }
+	defer conn.Close()
+
+	syscallConn, ok := conn.(syscall.Conn)
+	if !ok { t.Fatal("sing-box TCP connection does not expose syscall.Conn") }
+	raw, err := syscallConn.SyscallConn()
+	if err != nil { t.Fatal(err) }
+	var mark int
+	var markErr error
+	if err := raw.Control(func(fd uintptr) {
+		mark, markErr = syscall.GetsockoptInt(int(fd), syscall.SOL_SOCKET, 36)
+	}); err != nil { t.Fatal(err) }
+	if markErr != nil { t.Fatal(markErr) }
+	if mark != 0xff { t.Fatalf("actual sing-box VLESS socket SO_MARK=%#x, want 0xff", mark) }
+}
+''')
+
 write_new("cmd/client/socket_protection_other.go", r'''//go:build !linux
 
 package main
