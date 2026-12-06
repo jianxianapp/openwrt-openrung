@@ -274,8 +274,6 @@
         "armv7l",
         "armv7"
       ],
-      "sdk_target": "armsr",
-      "sdk_subtarget": "armv7",
       "package_manager": "apk",
       "package_format": "apk",
       "entries": [
@@ -301,7 +299,13 @@
         }
       ],
       "checksum_asset": "ARM-APK-SHA256SUMS",
-      "sdk_version": "25.12.6"
+      "sdk_version": "25.12.6",
+      "sdk_targets": {
+        "arm_cortex-a15_neon-vfpv4": "armsr/armv7",
+        "arm_arm1176jzf-s_vfp": "bcm27xx/bcm2708",
+        "arm_arm926ej-s": "mxs/generic",
+        "arm_xscale": "ixp4xx/generic"
+      }
     }
   ],
   "not_in_scope": [
