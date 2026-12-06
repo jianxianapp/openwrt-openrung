@@ -23,6 +23,9 @@
 | ARMv6 IPK/APK | arm_arm1176jzf-s_vfp、arm_mpcore_vfp（APK 已覆盖 arm_arm1176jzf-s_vfp） | Go GOARM=6 + OpenWrt 25.12.6 SDK | opkg/IPK、apk/APK |
 | ARMv7 IPK | arm_cortex-a5/a7/a8/a9/a15 系列，以及对应列出的 VFP/NEON ABI | ARMv7 Go 指令集基线构建 | opkg/IPK |
 | ARM64 APK | aarch64_generic | OpenWrt 25.12.6 SDK armsr/armv8 | apk/APK |
+| ARMv6 APK | arm_arm1176jzf-s_vfp | OpenWrt 25.12.6 SDK bcm27xx/bcm2708 | apk/APK |
+| ARMv5 APK | arm_arm926ej-s | OpenWrt 25.12.6 SDK mxs/generic | apk/APK |
+| ARMv5 APK | arm_xscale | OpenWrt 25.12.6 SDK ixp4xx/generic | apk/APK |
 | ARMv7 APK | arm_cortex-a15_neon-vfpv4 | OpenWrt 25.12.6 SDK armsr/armv7 | apk/APK |
 
 完整 ABI、包名和校验文件映射见 [COMPATIBILITY-MANIFEST.json](./COMPATIBILITY-MANIFEST.json)。
@@ -71,7 +74,7 @@ LEDE、iStoreOS、KWRT、X-WRT 已作为历史 x86_64 Release 资产纳入机器
 - ARM64：OpenWrt 25.12.6，SDK target `armsr/armv8`，ABI `aarch64_generic`。
 - ARMv7：OpenWrt 25.12.6，SDK target `armsr/armv7`，ABI `arm_cortex-a15_neon-vfpv4`。
 
-注意：ARM APK 只覆盖以上两个明确 ABI；其他 ARM ABI 请使用有对应资产的 IPK 构建，不能将 IPK 与 APK 混用。
+注意：ARM APK 当前覆盖 `aarch64_generic`、`arm_cortex-a15_neon-vfpv4`、`arm_arm1176jzf-s_vfp`、`arm_arm926ej-s`、`arm_xscale` 五个明确 ABI；其他 ARM ABI 请使用有对应资产的 IPK 构建，不能将 IPK 与 APK 混用。
 
 ## 5. 安装器检测与安全边界
 
