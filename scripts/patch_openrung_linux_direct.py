@@ -347,9 +347,9 @@ func physicalDNSServers(paths ...string) ([]string, error) {
 ''')
 
 
-write_new("connectcore/client/singbox_socket_mark_linux_test.go", r'''//go:build linux
+write_new("cmd/client/singbox_socket_mark_linux_test.go", r'''//go:build linux
 
-package client
+package main
 
 import (
 	"context"
