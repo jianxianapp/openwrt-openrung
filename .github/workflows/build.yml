@@ -27,10 +27,11 @@ permissions:
   contents: write
 
 # Build artifacts are uploaded to Actions only; the protected formal Release is never overwritten.
+# Isolate each PR/ref so unrelated builds never cancel one another. Queue repeat
+# runs for the same PR/ref instead of cancelling an active IPK build.
 concurrency:
-  # The sole supported build: OpenWrt 24.10.3 x86_64 IPK.
-  group: openrung-ipk-build
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -96,8 +97,13 @@ jobs:
           GOARCH: amd64
         run: |
           set -eux
+          # These tests set SO_MARK on real TCP/UDP sockets; Linux requires CAP_NET_ADMIN.
+          # Run only the socket-protection packages with sudo so setsockopt(SO_MARK)
+          # is exercised for real instead of skipped or mocked.
           sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
-          (cd connectcore && sudo env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
+          # connectcore tests validate caller identity, ownership and file permissions.
+          # They must run as the unprivileged GitHub runner user, never as root.
+          (cd connectcore && env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
 
       - name: Build Linux amd64 client
         working-directory: upstream
