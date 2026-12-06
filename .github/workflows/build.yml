@@ -527,6 +527,7 @@ jobs:
               opkg list-installed | grep -q "^luci-app-openrung - "
               test -x /etc/init.d/openrung
               test -x /usr/libexec/openrung-client.bin
+              test -x /usr/libexec/openrung-passwall-guard
               echo "PASS: old release installed, new ${PACKAGE_VERSION} upgraded in place on 24.10.3"
             '
 
