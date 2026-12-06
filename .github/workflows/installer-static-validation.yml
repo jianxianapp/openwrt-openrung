@@ -75,6 +75,12 @@ jobs:
           grep -Fq '127.0.0.1:44025' package/openrung-client/openrung.init
           if grep -En 'uci[[:space:]]+(set|add|delete)[[:space:]]+(network|dhcp|firewall)\.' install.sh package/openrung-client/openrung.init; then exit 1; fi
           if grep -En '(^|[;&|[:space:]])(iptables|ip6tables|nft)[[:space:]]+(add|insert|delete|flush|replace)' install.sh package/openrung-client/openrung.init; then exit 1; fi
+          sh -n package/openrung-client/openrung-passwall-guard
+          grep -Fq 'MARK="0x4f52"' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'CHAINS="PSW_OUTPUT_MANGLE PSW_OUTPUT_NAT"' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'meta mark "$MARK" return comment "$COMMENT"' package/openrung-client/openrung-passwall-guard
+          grep -Fq 'sleep 1' package/openrung-client/openrung-passwall-guard
+          ! grep -Eq 'iptables|ip6tables' package/openrung-client/openrung-passwall-guard
       - name: Verify release publisher is target-specific and immutable
         run: |
           set -euo pipefail
