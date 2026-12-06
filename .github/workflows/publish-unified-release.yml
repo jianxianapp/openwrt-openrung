@@ -1,10 +1,6 @@
 name: Publish OpenRung multi-architecture stable release
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/publish-unified-release.yml'
   workflow_dispatch:
     inputs:
       release_tag:
