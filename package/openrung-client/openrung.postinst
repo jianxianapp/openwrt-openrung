@@ -3,7 +3,7 @@
 # Do not modify the target filesystem when opkg is operating on an image root.
 [ -n "$IPKG_INSTROOT" ] && exit 0
 
-# Migrate legacy settings. This script never stops, restarts, or configures PassWall.
+# Migrate obsolete settings. PassWall integration is managed by the OpenRung guard helper, not UCI toggles.
 changed=0
 for option in proxy_port passwall_guard passwall_service log_file; do
     if uci -q get "openrung.main.$option" >/dev/null 2>&1; then

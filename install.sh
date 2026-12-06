@@ -93,7 +93,6 @@ opkg install "./$LUCI" || die "luci-app-openrung 安装失败。"
 
 uci set openrung.main.enabled='1'
 uci set openrung.main.mode='proxy'
-uci set openrung.main.passwall_guard='1'
 uci commit openrung
 /etc/init.d/openrung enable
 /etc/init.d/openrung restart

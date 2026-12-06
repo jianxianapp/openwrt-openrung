@@ -30,6 +30,15 @@ define Package/openrung-client/conffiles
 /etc/config/openrung
 endef
 
+define Package/openrung-client/prerm
+#!/bin/sh
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
+[ "$1" = "remove" ] || exit 0
+[ -x /etc/init.d/openrung ] && /etc/init.d/openrung stop >/dev/null 2>&1 || true
+[ -x /usr/libexec/openrung-passwall-guard ] && /usr/libexec/openrung-passwall-guard cleanup
+exit 0
+endef
+
 define Package/openrung-client/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
@@ -57,6 +66,7 @@ define Package/openrung-client/install
 	$(INSTALL_DIR) $(1)/etc/config $(1)/etc/init.d
 	$(INSTALL_CONF) $(PKG_BUILD_DIR)/openrung.config $(1)/etc/config/openrung
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/openrung.init $(1)/etc/init.d/openrung
+	$(INSTALL_BIN) ./openrung-passwall-guard $(1)/usr/libexec/openrung-passwall-guard
 	$(INSTALL_DIR) $(1)/usr/share/openrung
 	$(INSTALL_DATA) $(TOPDIR)/DISTRIBUTION-NOTICE-ADDENDUM.md $(1)/usr/share/openrung/DISTRIBUTION-NOTICE-ADDENDUM.md
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/LICENSE $(1)/usr/share/openrung/LICENSE

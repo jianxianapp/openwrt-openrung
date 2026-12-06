@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Synchronize only intentional Linux socket-routing deltas in Sing-box goldens.
 
-Every VLESS proxy outbound receives routing_mark=0xff. The reserved fake-IP
+Every VLESS proxy outbound receives routing_mark=0x4f52. The reserved fake-IP
 range rejection is expected only when the generated DNS config actually has a
 fakeip server; ordinary TUN and split-tunnel configs must not receive it.
 """
@@ -25,7 +25,7 @@ for path in sorted(golden_dir.glob("*.golden.json")):
     for outbound in data.get("outbounds", []):
         if outbound.get("tag") == "proxy" and outbound.get("type") == "vless":
             checked_vless += 1
-            outbound["routing_mark"] = 255
+            outbound["routing_mark"] = 20306
 
     dns_servers = data.get("dns", {}).get("servers", [])
     fakeip_enabled = any(

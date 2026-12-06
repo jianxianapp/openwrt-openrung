@@ -1,0 +1,12 @@
+#!/bin/sh
+# Remove only OpenRung-owned PassWall rules before opkg removes package files.
+[ -n "$IPKG_INSTROOT" ] && exit 0
+[ "${1:-}" = "remove" ] || exit 0
+
+if [ -x /etc/init.d/openrung ]; then
+    /etc/init.d/openrung stop >/dev/null 2>&1 || true
+fi
+if [ -x /usr/libexec/openrung-passwall-guard ]; then
+    /usr/libexec/openrung-passwall-guard cleanup
+fi
+exit 0
