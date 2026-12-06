@@ -471,7 +471,6 @@ jobs:
             openwrt/rootfs:x86_64-openwrt-24.10 \
             sh -c '
               set -e
-              [ ! -d ./scripts ] && ./setup.sh
               mkdir -p /var/lock
               opkg update
               opkg install /packages/upgrade-test/old-openrung-client.ipk /packages/upgrade-test/old-luci-app-openrung.ipk
