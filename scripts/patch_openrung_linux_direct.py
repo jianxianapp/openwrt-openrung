@@ -138,6 +138,24 @@ replace_once("internal/punch/session.go",
 	}
 	established := false''')
 
+replace_once("connectcore/client/singbox_config.go",
+'''				"network":         "tcp",
+				"packet_encoding": "xudp",''',
+'''				"network":         "tcp",
+				"routing_mark":    255,
+				"packet_encoding": "xudp",''')
+
+replace_once("connectcore/client/singbox_config_test.go",
+'''\tif proxy["server_port"].(float64) != 443 {
+\t\tt.Fatalf("unexpected server port: %+v", proxy["server_port"])
+\t}''',
+'''\tif proxy["server_port"].(float64) != 443 {
+\t\tt.Fatalf("unexpected server port: %+v", proxy["server_port"])
+\t}
+\tif proxy["routing_mark"].(float64) != 255 {
+\t\tt.Fatalf("VLESS upstream must use routing_mark 0xff, got %+v", proxy["routing_mark"])
+\t}''')
+
 write_new("cmd/client/socket_protection_linux.go", r'''//go:build linux
 
 package main
