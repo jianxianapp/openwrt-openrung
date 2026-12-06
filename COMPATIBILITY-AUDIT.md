@@ -19,6 +19,8 @@
 |---|---|---|---|
 | x86_64 | x86_64 | OpenWrt 23.05.6、24.10.8、25.12.6、25.12-SNAPSHOT；ImmortalWrt 25.12.2；SDK target x86/64 | opkg/IPK 或 apk/APK，按固件版本对应 |
 | ARM64 IPK | aarch64_generic、aarch64_armv8-a、aarch64_cortex-a53/a72/a76 | ARM ABI 独立构建 | opkg/IPK |
+| ARMv5 IPK | arm_arm926ej-s、arm_xscale | Go GOARM=5 独立构建 | opkg/IPK |
+| ARMv6 IPK | arm_arm1176jzf-s_vfp、arm_mpcore_vfp | Go GOARM=6 独立构建 | opkg/IPK |
 | ARMv7 IPK | arm_cortex-a5/a7/a8/a9/a15 系列，以及对应列出的 VFP/NEON ABI | ARMv7 Go 指令集基线构建 | opkg/IPK |
 | ARM64 APK | aarch64_generic | OpenWrt 25.12.6 SDK armsr/armv8 | apk/APK |
 | ARMv7 APK | arm_cortex-a15_neon-vfpv4 | OpenWrt 25.12.6 SDK armsr/armv7 | apk/APK |
@@ -51,7 +53,7 @@ LEDE、iStoreOS、KWRT、X-WRT 已作为历史 x86_64 Release 资产纳入机器
 - `aarch64_cortex-a72`
 - `aarch64_cortex-a76`
 
-### ARMv7 IPK
+### ARMv5 / ARMv6 / ARMv7 IPK
 
 - `arm_cortex-a5`
 - `arm_cortex-a5_neon-vfpv4`
