@@ -95,7 +95,7 @@ jobs:
             internal/punch/socket_protection_test.go \
             connectcore/client/singbox_config.go \
             connectcore/client/singbox_config_test.go
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
+          sudo env PATH="$PATH" GOROOT="$GOROOT" GOPATH="$GOPATH" GOMODCACHE="$GOMODCACHE" GOCACHE="$GOCACHE" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
           (cd connectcore && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
 
       - name: Build OpenRung Linux amd64 client
