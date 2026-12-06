@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Apply the OpenWrt Linux direct-WAN socket protection patch to upstream OpenRung."""
 from pathlib import Path
+import json
 import sys
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else "upstream")
@@ -647,4 +648,25 @@ replace_once("connectcore/tun_test.go", '''	waitForStatus(t, s, StatusConnected)
 	}
 	servers, restores := dns.calls()
 	if len(restores) != 3 || restores[2] != leftover {''')
+# Keep checked-in upstream golden fixtures aligned with the intentional
+# sing-box VLESS routing_mark=0xff addition. Fail loudly if fixture layout
+# changes so the regression tests cannot silently lose coverage.
+golden_dir = root / "connectcore/client/testdata/singbox"
+if golden_dir.is_dir():
+    updated = 0
+    for golden in sorted(golden_dir.glob("*.golden.json")):
+        data = json.loads(golden.read_text(encoding="utf-8"))
+        changed = False
+        for outbound in data.get("outbounds", []):
+            if outbound.get("tag") == "proxy" and outbound.get("type") == "vless":
+                if outbound.get("routing_mark") != 255:
+                    outbound["routing_mark"] = 255
+                    changed = True
+        if changed:
+            golden.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            updated += 1
+    if updated == 0:
+        raise SystemExit(f"no VLESS proxy golden fixtures updated under {golden_dir}")
+    print(f"Updated {updated} sing-box VLESS golden fixtures with routing_mark=255")
+
 print("OpenRung Linux direct-WAN socket protection patch applied.")
