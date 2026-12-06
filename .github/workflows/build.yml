@@ -28,7 +28,7 @@ permissions:
 concurrency:
   # The sole supported build: OpenWrt 24.10.3 x86_64 IPK.
   group: openrung-ipk-build
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
