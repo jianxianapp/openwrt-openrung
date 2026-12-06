@@ -474,11 +474,16 @@ jobs:
               opkg update
               opkg install /packages/upgrade-test/old-openrung-client.ipk /packages/upgrade-test/old-luci-app-openrung.ipk
               OLD_VERSION="$(opkg status openrung-client | sed -n "s/^Version: //p" | head -n 1)"
+              OLD_LUCI_VERSION="$(opkg status luci-app-openrung | sed -n "s/^Version: //p" | head -n 1)"
               test -n "$OLD_VERSION"
+              test -n "$OLD_LUCI_VERSION"
               opkg install /packages/openrung-client_${PACKAGE_VERSION}_x86_64.ipk /packages/luci-app-openrung_${PACKAGE_VERSION}_all.ipk
               NEW_VERSION="$(opkg status openrung-client | sed -n "s/^Version: //p" | head -n 1)"
+              NEW_LUCI_VERSION="$(opkg status luci-app-openrung | sed -n "s/^Version: //p" | head -n 1)"
               test "$NEW_VERSION" = "$PACKAGE_VERSION"
+              test "$NEW_LUCI_VERSION" = "$PACKAGE_VERSION"
               test "$NEW_VERSION" != "$OLD_VERSION"
+              test "$NEW_LUCI_VERSION" != "$OLD_LUCI_VERSION"
               opkg list-installed | grep -q "^openrung-client - "
               opkg list-installed | grep -q "^luci-app-openrung - "
               test -x /etc/init.d/openrung
