@@ -120,6 +120,15 @@ case "$CPU_ARCH" in
         arm_cortex-a15_neon-vfpv4)
           CLIENT="openrung-client-arm32-arm_cortex-a15_neon-vfpv4.apk"
           LUCI="luci-app-openrung-arm32-arm_cortex-a15_neon-vfpv4.apk" ;;
+        arm_arm1176jzf-s_vfp)
+          CLIENT="openrung-client-arm32-arm_arm1176jzf-s_vfp.apk"
+          LUCI="luci-app-openrung-arm32-arm_arm1176jzf-s_vfp.apk" ;;
+        arm_arm926ej-s)
+          CLIENT="openrung-client-arm32-arm_arm926ej-s.apk"
+          LUCI="luci-app-openrung-arm32-arm_arm926ej-s.apk" ;;
+        arm_xscale)
+          CLIENT="openrung-client-arm32-arm_xscale.apk"
+          LUCI="luci-app-openrung-arm32-arm_xscale.apk" ;;
         *) die "当前 ARM32 APK ABI=$ARCH 尚无本项目正式构建包；不会错误安装其他 ABI。" ;;
       esac
     else
