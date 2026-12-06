@@ -70,7 +70,7 @@ logread -e openrung | tail -80
 
 重新执行上面的安装命令。安装器下载最新正式 Release，校验后通过 opkg 原位升级，保留 `/etc/config/openrung`。
 
-停止 OpenRung 时，守护进程会删除自己添加的带 `comment \"openrung-passwall-guard\"` 规则；手工添加的同值规则不会被误删。
+卸载 OpenRung 时，卸载前置脚本会先停止守护进程，再删除自己添加且带 `comment "openrung-passwall-guard"` 的规则；手工添加的同值规则不会被误删。单独停止服务时保留该 bypass 规则。
 
 ## 卸载
 
