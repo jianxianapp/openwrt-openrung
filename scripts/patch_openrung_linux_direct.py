@@ -143,7 +143,7 @@ replace_once("connectcore/client/singbox_config.go",
 '''				"network":         "tcp",
 				"packet_encoding": "xudp",''',
 '''				"network":         "tcp",
-				"routing_mark":    255,
+				"routing_mark":    20306,
 				"packet_encoding": "xudp",''')
 
 replace_once("connectcore/client/singbox_config_test.go",
@@ -153,8 +153,8 @@ replace_once("connectcore/client/singbox_config_test.go",
 '''\tif proxy["server_port"].(float64) != 443 {
 \t\tt.Fatalf("unexpected server port: %+v", proxy["server_port"])
 \t}
-\tif proxy["routing_mark"].(float64) != 255 {
-\t\tt.Fatalf("VLESS upstream must use routing_mark 0xff, got %+v", proxy["routing_mark"])
+\tif proxy["routing_mark"].(float64) != 20306 {
+\t\tt.Fatalf("VLESS upstream must use routing_mark 0x4f52, got %+v", proxy["routing_mark"])
 \t}''')
 
 write_new("cmd/client/socket_protection_linux.go", r'''//go:build linux
@@ -176,7 +176,7 @@ import (
 )
 
 const linuxSocketMarkOption = 36 // Linux SO_MARK
-const openRungDirectMark = 0xff
+const openRungDirectMark = 0x4f52
 
 type linuxSocketProtector struct {
 	setMark func(fd int, mark int) error
@@ -366,7 +366,7 @@ import (
 
 // Exercises the sing-box dialer used by VLESS, then reads SO_MARK from the
 // actual connected kernel socket. This is not a plain Go net.Dialer test.
-func TestSingBoxVLESSDialerAppliesKernelSocketMarkFF(t *testing.T) {
+func TestSingBoxVLESSDialerAppliesKernelSocketMark4F52(t *testing.T) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil { t.Fatal(err) }
 	defer listener.Close()
@@ -375,8 +375,8 @@ func TestSingBoxVLESSDialerAppliesKernelSocketMarkFF(t *testing.T) {
 		if acceptErr == nil { _ = conn.Close() }
 	}()
 
-	dialer, err := singdialer.NewDefault(context.Background(), option.DialerOptions{RoutingMark: 0xff})
-	if err != nil { t.Fatalf("create sing-box dialer with routing_mark=0xff: %v", err) }
+	dialer, err := singdialer.NewDefault(context.Background(), option.DialerOptions{RoutingMark: 0x4f52})
+	if err != nil { t.Fatalf("create sing-box dialer with routing_mark=0x4f52: %v", err) }
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -395,7 +395,7 @@ func TestSingBoxVLESSDialerAppliesKernelSocketMarkFF(t *testing.T) {
 		mark, markErr = syscall.GetsockoptInt(int(fd), syscall.SOL_SOCKET, 36)
 	}); err != nil { t.Fatal(err) }
 	if markErr != nil { t.Fatal(markErr) }
-	if mark != 0xff { t.Fatalf("actual sing-box VLESS socket SO_MARK=%#x, want 0xff", mark) }
+	if mark != 0x4f52 { t.Fatalf("actual sing-box VLESS socket SO_MARK=%#x, want 0x4f52", mark) }
 }
 ''')
 
@@ -441,7 +441,7 @@ func TestLinuxSocketProtectorSetsDirectMark(t *testing.T) {
 	p := linuxSocketProtector{setMark: func(fd, mark int) error {
 		called = true
 		if fd != 123 || mark != openRungDirectMark {
-			t.Fatalf("SetSockopt(fd=%d, mark=%#x), want fd=123 mark=0xff", fd, mark)
+			t.Fatalf("SetSockopt(fd=%d, mark=%#x), want fd=123 mark=0x4f52", fd, mark)
 		}
 		return nil
 	}}
@@ -513,7 +513,7 @@ replace_once("cmd/client/socket_protection_linux_test.go",
 
 replace_once("cmd/client/socket_protection_linux_test.go",
 '''func TestProtectedTCPDialCallsProtector(t *testing.T) {''',
-'''func TestLinuxTCPDialHasActualSocketMarkFF(t *testing.T) {
+'''func TestLinuxTCPDialHasActualSocketMark4F52(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil { t.Fatal(err) }
 	defer ln.Close()
@@ -532,7 +532,7 @@ replace_once("cmd/client/socket_protection_linux_test.go",
 		mark, markErr = syscall.GetsockoptInt(int(fd), syscall.SOL_SOCKET, linuxSocketMarkOption)
 	}); err != nil { t.Fatal(err) }
 	if markErr != nil { t.Fatal(markErr) }
-	if mark != 0xff { t.Fatalf("TCP SO_MARK=%#x, want 0xff", mark) }
+	if mark != 0x4f52 { t.Fatalf("TCP SO_MARK=%#x, want 0x4f52", mark) }
 }
 
 func TestLinuxTCPDialFailsClosedWhenMarkCannotBeSet(t *testing.T) {
@@ -642,20 +642,20 @@ func TestProtectPacketConnMarksUDPBeforeUse(t *testing.T) {
 
 type kernelMarkProtector struct { mark int; err error }
 func (p *kernelMarkProtector) Protect(fd int32) bool {
-	if err := syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, 36, 0xff); err != nil { p.err = err; return false }
+	if err := syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, 36, 0x4f52); err != nil { p.err = err; return false }
 	mark, err := syscall.GetsockoptInt(int(fd), syscall.SOL_SOCKET, 36)
 	if err != nil { p.err = err; return false }
 	p.mark = mark
-	return mark == 0xff
+	return mark == 0x4f52
 }
 
-func TestProtectPacketConnKernelSocketMarkFF(t *testing.T) {
+func TestProtectPacketConnKernelSocketMark4F52(t *testing.T) {
 	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil { t.Fatal(err) }
 	defer conn.Close()
 	protector := &kernelMarkProtector{}
 	if err := protectPacketConn(conn, protector); err != nil { t.Fatalf("protect UDP socket: %v", err) }
-	if protector.mark != 0xff { t.Fatalf("UDP SO_MARK=%#x, want 0xff", protector.mark) }
+	if protector.mark != 0x4f52 { t.Fatalf("UDP SO_MARK=%#x, want 0x4f52", protector.mark) }
 }
 
 func TestProtectPacketConnFailsClosed(t *testing.T) {
@@ -701,7 +701,7 @@ replace_once("connectcore/tun_test.go", '''	waitForStatus(t, s, StatusConnected)
 	servers, restores := dns.calls()
 	if len(restores) != 3 || restores[2] != leftover {''')
 # Keep checked-in upstream golden fixtures aligned with the intentional
-# sing-box VLESS routing_mark=0xff addition. Fail loudly if fixture layout
+# sing-box VLESS routing_mark=0x4f52 addition. Fail loudly if fixture layout
 # changes so the regression tests cannot silently lose coverage.
 golden_dir = root / "connectcore/client/testdata/singbox"
 if golden_dir.is_dir():
@@ -711,14 +711,14 @@ if golden_dir.is_dir():
         changed = False
         for outbound in data.get("outbounds", []):
             if outbound.get("tag") == "proxy" and outbound.get("type") == "vless":
-                if outbound.get("routing_mark") != 255:
-                    outbound["routing_mark"] = 255
+                if outbound.get("routing_mark") != 20306:
+                    outbound["routing_mark"] = 20306
                     changed = True
         if changed:
             golden.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             updated += 1
     if updated == 0:
         raise SystemExit(f"no VLESS proxy golden fixtures updated under {golden_dir}")
-    print(f"Updated {updated} sing-box VLESS golden fixtures with routing_mark=255")
+    print(f"Updated {updated} sing-box VLESS golden fixtures with routing_mark=20306")
 
 print("OpenRung Linux direct-WAN socket protection patch applied.")
