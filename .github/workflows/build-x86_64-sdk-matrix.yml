@@ -181,6 +181,9 @@ jobs:
           python3 scripts/patch_openrung_directory.py upstream
           cd upstream
           python3 ../scripts/patch_openrung_dns.py
+          # DNS patching can rewrite upstream golden fixtures; synchronize the
+          # VLESS routing_mark expectation only after every source patch has run.
+          python3 ../scripts/sync_openrung_singbox_goldens.py .
           gofmt -w \
             cmd/client/host.go \
             cmd/client/headless.go \
