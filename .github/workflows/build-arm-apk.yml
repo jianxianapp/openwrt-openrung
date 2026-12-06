@@ -62,6 +62,30 @@ jobs:
             sha256: b29c5b96d757c3518a4f4df18e3187e16de618381625847b8874461935358179
             client: openrung-client-arm32-arm_cortex-a15_neon-vfpv4.apk
             luci: luci-app-openrung-arm32-arm_cortex-a15_neon-vfpv4.apk
+          - name: armv6-arm_arm1176jzf-s_vfp
+            goarch: arm
+            goarm: "6"
+            target: bcm27xx/bcm2708
+            sdk: openwrt-sdk-25.12.6-bcm27xx-bcm2708_gcc-14.3.0_musl_eabi.Linux-x86_64.tar.zst
+            sha256: 4f4270db0bb770de03718a1b8944e41c803b8b4f09a83f7285d69337f41df4fc
+            client: openrung-client-arm32-arm_arm1176jzf-s_vfp.apk
+            luci: luci-app-openrung-arm32-arm_arm1176jzf-s_vfp.apk
+          - name: armv5-arm_arm926ej-s
+            goarch: arm
+            goarm: "5"
+            target: mxs/generic
+            sdk: openwrt-sdk-25.12.6-mxs-generic_gcc-14.3.0_musl_eabi.Linux-x86_64.tar.zst
+            sha256: 968f947ac47464229f221fea364b9f1b1d38fb27e708ee2bc1d7a28183d8dbaf
+            client: openrung-client-arm32-arm_arm926ej-s.apk
+            luci: luci-app-openrung-arm32-arm_arm926ej-s.apk
+          - name: armv5-arm_xscale
+            goarch: arm
+            goarm: "5"
+            target: ixp4xx/generic
+            sdk: openwrt-sdk-25.12.6-ixp4xx-generic_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+            sha256: 9fc79aa1856539ea9100f5178cf4b475bd9dda35a87dc82c1f5d1a6a573e0b86
+            client: openrung-client-arm32-arm_xscale.apk
+            luci: luci-app-openrung-arm32-arm_xscale.apk
 
     steps:
       - uses: actions/checkout@v4
