@@ -555,7 +555,9 @@ func protectPacketConn(packetConn net.PacketConn, protector wsscore.SocketProtec
 }
 ''')
 
-write_new("internal/punch/socket_protection_test.go", r'''//go:build linux\n\npackage punch
+write_new("internal/punch/socket_protection_test.go", r'''//go:build linux
+
+package punch
 
 import (
 	"net"
