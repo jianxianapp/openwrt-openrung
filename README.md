@@ -40,7 +40,7 @@ sh /tmp/openrung-install.sh
 - DNS 服务器配置由服务环境变量传递给客户端。
 - Linux VLESS TCP 与 UDP 打洞 Socket 必须实际设置 `SO_MARK=0x4f52`。
 - `SO_MARK` 设置失败时拒绝未保护连接（Fail Closed）。
-- 安装后仅在检测到 PassWall 时，由独立守护进程向 `inet passwall` 的 `PSW_OUTPUT_MANGLE` 和 `PSW_OUTPUT_NAT` 链添加 `meta mark 0x4f52 return`，防止 OpenRung 的 VLESS 连接被 PassWall 二次代理；守护进程会在 PassWall 重建链后自动补回。它不修改网关、DHCP、NAT 或策略路由，也不停止 PassWall。卸载/停止 OpenRung 时只清理由 OpenRung 自己添加且带专属 comment 的规则。
+- 安装后仅在检测到 PassWall 时，由独立守护进程向 `inet passwall` 的 `PSW_OUTPUT_MANGLE` 和 `PSW_OUTPUT_NAT` 链添加 `meta mark 0x4f52 return`，防止 OpenRung 的 VLESS 连接被 PassWall 二次代理；守护进程会在 PassWall 重建链后自动补回。它不修改网关、DHCP、NAT 或策略路由，也不停止 PassWall。卸载 OpenRung 时只清理由 OpenRung 自己添加且带专属 comment 的规则；单独停止服务时保留该 bypass 规则，不影响其他流量。
 
 ## PassWall 兼容与自动恢复
 
