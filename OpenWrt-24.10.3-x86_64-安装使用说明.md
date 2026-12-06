@@ -15,13 +15,15 @@ command -v opkg
 
 ## 2. 一键安装
 
-以 root 登录目标设备，直接执行这一条命令：
+以 root 登录目标设备，执行以下命令：
 
 ```sh
-wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
+rm -f /tmp/openrung-install.sh && wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh && sh /tmp/openrung-install.sh
 ```
 
-安装器从 GitHub `/releases/latest` 获取最新正式版本，下载 `openrung-client_x86_64.ipk`、`luci-app-openrung_all.ipk` 和 `IPK-SHA256SUMS`，先校验再安装。无需手动下载、解压或指定版本；不存在对应资产或摘要校验失败时会停止。
+该命令会先删除本机旧安装脚本，再从仓库 main 分支重新下载当前安装脚本并执行，避免误用之前下载的旧脚本。安装器从 GitHub `/releases/latest` 获取最新正式版本，下载 `openrung-client_x86_64.ipk`、`luci-app-openrung_all.ipk` 和 `IPK-SHA256SUMS`，先校验再安装。无需手动下载、解压或指定版本；不存在对应资产或摘要校验失败时会停止。
+
+如果 `kenzo`、`small` 等可选软件源更新失败，但 `core`、`base`、`luci`、`packages` 核心官方源均更新成功，安装器会输出警告并继续安装；核心官方源更新失败时会停止。
 
 ## 3. 四种部署环境
 
