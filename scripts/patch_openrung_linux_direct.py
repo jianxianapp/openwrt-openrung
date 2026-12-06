@@ -571,6 +571,128 @@ import (
 func protectPacketConn(net.PacketConn, wsscore.SocketProtector) error { return nil }
 ''')
 
+replace_once("cmd/client/socket_protection_linux_test.go",
+'''	"net"
+	"reflect"
+	"testing"''',
+'''	"net"
+	"reflect"
+	"syscall"
+	"testing"''')
+
+replace_once("cmd/client/socket_protection_linux_test.go",
+'''func TestProtectedTCPDialCallsProtector(t *testing.T) {''',
+'''func TestLinuxTCPDialHasActualSocketMarkFF(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil { t.Fatal(err) }
+	defer ln.Close()
+	go func() { c, e := ln.Accept(); if e == nil { _ = c.Close() } }()
+	d := net.Dialer{Timeout: time.Second, Control: wsscore.SocketControl(linuxSocketProtector{})}
+	c, err := d.Dial("tcp", ln.Addr().String())
+	if err != nil { t.Fatalf("protected TCP dial: %v", err) }
+	defer c.Close()
+	sc, ok := c.(syscall.Conn)
+	if !ok { t.Fatal("TCP connection does not expose syscall.Conn") }
+	raw, err := sc.SyscallConn()
+	if err != nil { t.Fatal(err) }
+	var mark int
+	var markErr error
+	if err := raw.Control(func(fd uintptr) {
+		mark, markErr = syscall.GetsockoptInt(int(fd), syscall.SOL_SOCKET, linuxSocketMarkOption)
+	}); err != nil { t.Fatal(err) }
+	if markErr != nil { t.Fatal(markErr) }
+	if mark != 0xff { t.Fatalf("TCP SO_MARK=%#x, want 0xff", mark) }
+}
+
+func TestLinuxTCPDialFailsClosedWhenMarkCannotBeSet(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil { t.Fatal(err) }
+	defer ln.Close()
+	d := net.Dialer{Timeout: time.Second, Control: wsscore.SocketControl(linuxSocketProtector{
+		setMark: func(int, int) error { return syscall.EPERM },
+	})}
+	_, err = d.Dial("tcp", ln.Addr().String())
+	if err == nil || !wsscore.IsSocketProtectionFailed(err) {
+		t.Fatalf("expected fail-closed socket protection error, got %v", err)
+	}
+}
+
+func TestProtectedTCPDialCallsProtector(t *testing.T) {''')
+
+replace_once("internal/punch/socket_protection.go",
+'''package punch
+
+import (''',
+'''//go:build linux
+
+package punch
+
+import (''')
+
+replace_once("internal/punch/socket_protection.go",
+'''	if protector == nil {
+		return nil
+	}''',
+'''	if protector == nil {
+		return errors.New("UDP socket protector is required on Linux; refusing an unprotected socket")
+	}''')
+
+replace_once("internal/punch/socket_protection_test.go",
+'''package punch
+
+import (
+	"net"
+	"testing"
+)''',
+'''//go:build linux
+
+package punch
+
+import (
+	"net"
+	"syscall"
+	"testing"
+)''')
+
+replace_once("internal/punch/socket_protection_test.go",
+'''func TestProtectPacketConnFailsClosed(t *testing.T) {''',
+'''type kernelMarkProtector struct { mark int; err error }
+func (p *kernelMarkProtector) Protect(fd int32) bool {
+	if err := syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, 36, 0xff); err != nil { p.err = err; return false }
+	mark, err := syscall.GetsockoptInt(int(fd), syscall.SOL_SOCKET, 36)
+	if err != nil { p.err = err; return false }
+	p.mark = mark
+	return mark == 0xff
+}
+
+func TestProtectPacketConnKernelSocketMarkFF(t *testing.T) {
+	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil { t.Fatal(err) }
+	defer conn.Close()
+	protector := &kernelMarkProtector{}
+	if err := protectPacketConn(conn, protector); err != nil { t.Fatalf("protect UDP socket: %v", err) }
+	if protector.mark != 0xff { t.Fatalf("UDP SO_MARK=%#x, want 0xff", protector.mark) }
+}
+
+func TestProtectPacketConnFailsClosed(t *testing.T) {
+	if err := protectPacketConn(nil, nil); err == nil {
+		t.Fatal("nil protector must fail closed on Linux")
+	}''')
+
+write_new("internal/punch/socket_protection_other.go", r'''//go:build !linux
+
+package punch
+
+import (
+	"net"
+
+	"github.com/openrung/openrung/wsscore"
+)
+
+// Non-Linux clients retain their platform-native socket policy.
+func protectPacketConn(net.PacketConn, wsscore.SocketProtector) error { return nil }
+''')
+
 write_new("internal/punch/socket_protection.go", r'''package punch
 
 import (
