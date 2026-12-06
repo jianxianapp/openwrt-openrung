@@ -54,7 +54,7 @@ jobs:
           INPUT_REF: ${{ inputs.openrung_ref }}
         run: |
           set -eux
-          REF="${INPUT_REF:-main}"
+          REF="${INPUT_REF:-9240c6aa1224dc39f998dbcd45a8f7974b1973c1}"
           git init upstream
           git -C upstream remote add origin https://github.com/openrung/openrung.git
           git -C upstream fetch --depth 1 origin "$REF"
@@ -112,7 +112,7 @@ jobs:
         run: |
           set -eux
 
-          VERSION="1.2.4+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
+          VERSION="1.2.5+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
 
           mkdir -p out \
             work/client/usr/bin \
