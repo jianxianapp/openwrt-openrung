@@ -1,6 +1,16 @@
 # OpenRung（OpenWrt 24.10.3 x86_64）
 
-OpenRung 是面向 OpenWrt 的网络连接客户端与 LuCI 管理界面。本仓库当前只维护一个正式目标：**官方 OpenWrt 24.10.3 r28872-daca7c049b、x86_64/amd64、opkg/IPK**。
+OpenRung 是面向 OpenWrt 的网络连接客户端与 LuCI 管理界面。本仓库是独立项目，当前只维护一个正式目标：**官方 OpenWrt 24.10.3 r28872-daca7c049b、x86_64/amd64、opkg/IPK**。
+
+## 一键安装
+
+以 root 登录目标设备，直接执行这一条命令：
+
+```sh
+wget -O- https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh | sh
+```
+
+安装器自动检测系统与架构，从 GitHub 获取最新正式 Release，下载客户端和 LuCI 两个 IPK，校验 SHA256 后安装并启动服务。无需手动下载 IPK、填写版本号或解压文件。安装失败会明确报错并停止。
 
 ## 唯一支持范围
 
@@ -16,23 +26,6 @@ OpenRung 是面向 OpenWrt 的网络连接客户端与 LuCI 管理界面。本�
 | SOCKS5 | 固定 127.0.0.1:44025 |
 
 主路由、旁路由、PVE LXC、x86_64 实体机共用同一组 IPK，不按部署角色拆包。ARM/ARM64/ARMv7、APK、其他 OpenWrt 版本以及 ImmortalWrt、iStoreOS、LEDE、KWRT、X-WRT 均不在当前支持范围。
-
-## 安装
-
-以 root 登录目标设备，执行：
-
-```sh
-wget -O /tmp/openrung-install.sh https://raw.githubusercontent.com/mengxianbo/openwrt-openrung/main/install.sh
-chmod 755 /tmp/openrung-install.sh
-sh /tmp/openrung-install.sh
-```
-
-安装器会严格检查固件 ID、24.10.3 版本、x86_64 架构、opkg ABI；随后从 GitHub 最新正式 Release 下载两个固定名称 IPK，并校验 `IPK-SHA256SUMS`。任何条件不匹配或校验失败都会停止，不会猜测或强制安装。
-
-正式 Release 资产：
-- `openrung-client_x86_64.ipk`
-- `luci-app-openrung_all.ipk`
-- `IPK-SHA256SUMS`
 
 ## 固定网络边界
 
@@ -68,9 +61,7 @@ logread -e openrung | tail -80
 
 ## 升级
 
-重新执行上面的安装命令。安装器下载最新正式 Release，校验后通过 opkg 原位升级，保留 `/etc/config/openrung`。
-
-卸载 OpenRung 时，卸载前置脚本会先停止守护进程，再删除自己添加且带 `comment "openrung-passwall-guard"` 的规则；手工添加的同值规则不会被误删。单独停止服务时保留该 bypass 规则。
+再次执行上面同一条一键安装命令。安装器自动选择最新正式 Release，校验后通过 opkg 原位升级，保留 `/etc/config/openrung`。
 
 ## 卸载
 
