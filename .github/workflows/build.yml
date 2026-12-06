@@ -19,7 +19,6 @@ on:
       - "package/**"
       - "scripts/**"
       - "!package/luci-app-webrtc-guard/**"
-      - "README.md"
       - ".github/workflows/build.yml"
 
 permissions:
@@ -127,7 +126,9 @@ jobs:
         run: |
           set -eux
 
-          VERSION="1.2.5+${OPENRUNG_COMMIT:0:8}.${GITHUB_SHA:0:8}"
+          # opkg compares package versions; commit hashes are not monotonic.
+          # Use a monotonically increasing Actions workflow run number.
+          VERSION="1.2.6+${GITHUB_RUN_NUMBER}"
 
           mkdir -p out \
             work/client/usr/bin \
