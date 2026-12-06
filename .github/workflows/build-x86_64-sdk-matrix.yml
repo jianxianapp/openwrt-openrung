@@ -181,7 +181,7 @@ jobs:
             connectcore/client/singbox_config.go \
             connectcore/engine.go \
             connectcore/client/openwrt_dns_failover_test.go
-          sudo env PATH="$PATH" GOROOT="$GOROOT" GOPATH="$GOPATH" GOMODCACHE="$GOMODCACHE" GOCACHE="$GOCACHE" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
+          sudo env PATH="$PATH" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./cmd/client ./internal/punch ./internal/enginepunch
           (cd connectcore && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test ./...)
 
       - name: Build OpenRung Linux amd64 client
